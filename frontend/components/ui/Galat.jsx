@@ -1,5 +1,5 @@
 // Kotak pesan galat di atas form, dan pesan per kolom (422) di bawah isian.
-import { WarningCircle } from "@phosphor-icons/react/dist/ssr";
+import { WarningCircle } from "@/components/ui/ikon";
 
 export function AlertGalat({ galat }) {
   if (!galat) return null;
