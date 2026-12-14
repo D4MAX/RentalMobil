@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeSlash } from "@phosphor-icons/react";
+import { Eye, EyeSlash } from "@/components/ui/ikon";
 
 // Isian kata sandi dengan tombol lihat/sembunyikan. Semua props lain diteruskan ke <input> (validasi tidak berubah).
 export default function InputSandi({ id, ...sisa }) {
