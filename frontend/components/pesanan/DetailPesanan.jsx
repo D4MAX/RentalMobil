@@ -10,6 +10,7 @@ import { METODE, rentang, STATUS_BAYAR, WAJIB_REKENING } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
+import Rangka from "@/components/ui/Rangka";
 import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
 import Tahapan from "@/components/Tahapan";
@@ -43,7 +44,7 @@ export default function DetailPesanan() {
     return () => clearTimeout(t);
   }, [menungguBayar, coba, muatUlang]);
 
-  if (awal) return <p className="memuat">Memuat pesanan...</p>;
+  if (awal) return <Rangka label="Memuat pesanan" baris={5} polos />;
   if (galat) {
     return (
       <div className="kotak kosong">
