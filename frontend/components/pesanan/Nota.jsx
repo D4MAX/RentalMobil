@@ -9,6 +9,7 @@ import { METODE, rentang, STATUS_BAYAR } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
+import Rangka from "@/components/ui/Rangka";
 
 // Nota pemesanan: data dari GET /pemesanan/{id} dan /me, PDF dari GET /pemesanan/{id}/nota.
 export default function Nota() {
@@ -20,7 +21,7 @@ export default function Nota() {
   const [sibuk, setSibuk] = useState(false);
   const [galatUnduh, setGalatUnduh] = useState(null);
 
-  if (awal) return <p className="memuat">Memuat nota...</p>;
+  if (awal) return <Rangka label="Memuat nota" baris={5} polos />;
   if (galat || !data.d.aksi?.bisa_unduh_nota) {
     return (
       <div className="kotak kosong">
