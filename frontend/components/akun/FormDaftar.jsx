@@ -25,7 +25,7 @@ export default function FormDaftar() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form className="form-umum" onSubmit={onSubmit}>
       <AlertGalat galat={galat} />
       <div className="field">
         <label htmlFor="nama">Nama lengkap</label>
