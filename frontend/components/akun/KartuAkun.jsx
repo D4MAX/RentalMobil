@@ -13,7 +13,7 @@ export default function KartuAkun({ banner, judul, tab, keterangan, akses, child
         <h1>{banner}</h1>
       </section>
       <main className="wrap wrap-form">
-        <div className="kotak kartu-akun">
+        <div className="kotak kartu-akun muncul">
           {tab && (
             <div className="tab-akun">
               <Link href="/masuk" className={tab === "masuk" ? "aktif" : ""}>
