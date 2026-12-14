@@ -48,7 +48,7 @@ export default function FormReset() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form className="form-umum" onSubmit={onSubmit}>
       <AlertGalat galat={galat} />
       <p className="abu kecil">Untuk akun {email}</p>
       <FieldSandi
