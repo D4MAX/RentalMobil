@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ClipboardText } from "@/components/ui/ikon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { namaTipe, tanggal } from "@/lib/format";
@@ -8,6 +9,8 @@ import { st, STATUS } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 // Tombol per status. Respons daftar tidak membawa flag aksi, jadi selesai dan dibatalkan tetap "Lihat detail".
 const TOMBOL = {
@@ -82,23 +85,17 @@ export default function DaftarPesanan() {
         </button>
       </form>
       {awal ? (
-        <section className="kartu">
-          <p className="memuat">Memuat pesanan...</p>
-        </section>
+        <Rangka label="Memuat pesanan" baris={6} />
       ) : galat ? (
         <div className="alert galat">{galat.message}</div>
       ) : !data.data.length ? (
-        <section className="kartu kosong">
-          <div className="ikon" aria-hidden="true">
-            🧾
-          </div>
-          <h2>Tidak ada pesanan</h2>
-          <p className="abu">
-            {status || cari ? "Tidak ada pesanan yang cocok dengan filter ini." : "Belum ada pesanan yang masuk."}
-          </p>
-          <Link className="btn" href="/admin/pesanan">
-            Tampilkan semua
-          </Link>
+        <section className="kartu">
+          <Kosong
+            Ikon={ClipboardText}
+            teks={status || cari ? "Tidak ada pesanan yang cocok dengan filter ini." : "Belum ada pesanan yang masuk."}
+            href={status || cari ? "/admin/pesanan" : undefined}
+            aksi="Tampilkan semua"
+          />
         </section>
       ) : (
         <Tabel res={data} status={status} alamat={alamat} />
