@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarBlank, MapPin, SteeringWheel, Star } from "@phosphor-icons/react";
+import { ArrowLeft, CalendarBlank, MapPin, SteeringWheel, Star } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
 import { inisial, rupiah, tambahHari, tanggal } from "@/lib/format";
 import { fotoGaleri } from "@/lib/fotoMobil";
@@ -11,6 +11,7 @@ import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
 import { useSesi } from "@/components/sesi/SesiProvider";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
+import Rangka from "@/components/ui/Rangka";
 import Galeri from "./Galeri";
 
 const MALANG_RAYA = ["kota malang", "kabupaten malang", "kota batu"];
@@ -126,7 +127,7 @@ function IsiFormPesan() {
       </div>
     );
   }
-  if (!tipe) return <p className="memuat">Memuat data mobil...</p>;
+  if (!tipe) return <Rangka label="Memuat data mobil" baris={5} polos />;
 
   const lk = ["manual", "matic"].filter((x) => tipe.tarif[`lepas_kunci_${x}`]);
   const habis = tipe.sisa_unit === 0;
@@ -295,7 +296,7 @@ function IsiFormPesan() {
           )}
         </section>
 
-        <form className="kotak" onSubmit={onSubmit} aria-label="Form pesan">
+        <form className="kotak form-umum muncul" onSubmit={onSubmit} aria-label="Form pesan">
           <h2 style={{ fontSize: "22px" }}>Form Pesan</h2>
           {siap && !pelanggan && (
             <div className="alert info">
@@ -529,12 +530,14 @@ function IsiFormPesan() {
           </div>
           {habis && <div className="alert galat">Semua unit sudah dipesan pada tanggal ini. Pilih tanggal lain.</div>}
           {!tarif && <div className="alert info">Mobil ini tidak disewakan untuk jenis sewa ini.</div>}
-          <button className="btn blok" type="submit" disabled={sibuk || habis || !tarif}>
-            {sibuk ? "Membuat pesanan..." : "Buat Pesanan"}
-          </button>
-          <p className="hint kecil abu" style={{ marginTop: "8px" }}>
-            Metode pembayaran dipilih di jendela pembayaran Midtrans.
-          </p>
+          <div className="bilah-pesan">
+            <button className="btn blok" type="submit" disabled={sibuk || habis || !tarif}>
+              {sibuk ? "Membuat pesanan..." : "Buat Pesanan"}
+            </button>
+            <p className="hint kecil abu" style={{ marginTop: "8px" }}>
+              Metode pembayaran dipilih di jendela pembayaran Midtrans.
+            </p>
+          </div>
         </form>
       </div>
     </>
