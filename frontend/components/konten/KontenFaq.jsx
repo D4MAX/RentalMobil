@@ -7,7 +7,7 @@ export default function KontenFaq({ base = "" }) {
       <section className="hero banner">
         <h1>FAQ</h1>
       </section>
-      <main className="wrap wrap-sempit">
+      <main className="publik wrap wrap-sempit">
         <h1>FAQ</h1>
         <details>
           <summary>Bagaimana cara memesan?</summary>
