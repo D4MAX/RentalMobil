@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { namaTipe } from "@/lib/format";
 import { useMuat } from "@/lib/useMuat";
 import FormTipe from "./FormTipe";
 import UnitTipe from "./UnitTipe";
@@ -10,7 +11,11 @@ import UnitTipe from "./UnitTipe";
 // Halaman detail tipe: info tipe + daftar unit. Form ubah tipe dan tambah unit ada di halaman terpisah.
 export default function DetailTipe() {
   const { id } = useParams();
-  const { data: t, galat, awal } = useMuat(async () => (await api.get(`/admin/tipe/${encodeURIComponent(id)}`)).data, [id]);
+  const {
+    data: t,
+    galat,
+    awal,
+  } = useMuat(async () => (await api.get(`/admin/tipe/${encodeURIComponent(id)}`)).data, [id]);
   if (awal) return <p className="memuat">Memuat...</p>;
   if (galat) return <div className="alert galat">{galat.status === 404 ? "Tipe tidak ditemukan." : galat.message}</div>;
   const baris = [
@@ -22,7 +27,7 @@ export default function DetailTipe() {
   return (
     <>
       <div className="baris" style={{ justifyContent: "space-between", alignItems: "center" }}>
-        <h1>{t.nama}</h1>
+        <h1>{namaTipe(t)}</h1>
         <Link className="btn garis" href={`/admin/kelola-mobil/tipe/${id}/ubah`}>
           Ubah tipe
         </Link>
