@@ -20,7 +20,7 @@ export default function FormLupa() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form className="form-umum" onSubmit={onSubmit}>
       <AlertGalat galat={galat} />
       <div className="field">
         <label htmlFor="email">Email</label>
