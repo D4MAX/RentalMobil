@@ -62,6 +62,7 @@ class PemesananUserResource extends JsonResource
             'pembayaran' => $bayar ? ['metode' => $bayar->metode, 'status' => $bayar->status, 'kode_pembayaran' => $bayar->kode_pembayaran] : null,
             'tagihan_tambahan' => $ringkas['tagihan_tambahan'],
             'tagihan_tambahan_belum_lunas' => $ringkas['tagihan_tambahan_belum_lunas'],
+            'perpanjangan' => $ringkas['perpanjangan'],
             'label_status_tampilan' => $ringkas['label_status_tampilan'],
             'jaminan' => null,            // diisi saat serah terima dan pengembalian dikerjakan
             'hasil_pemeriksaan' => null,  // idem

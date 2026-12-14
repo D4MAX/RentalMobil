@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\ApiException;
 use App\Models\LogAktivitas;
 use App\Models\Pembayaran;
 use App\Models\Pemesanan;
@@ -41,7 +42,7 @@ class MidtransWebhookService
     {
         // Dicari di luar transaksi: pembacaan biasa pertama di dalam transaksi akan membuat snapshot
         // REPEATABLE READ yang basi untuk pemeriksaan sisa unit. Di dalam, kunci diambil lebih dulu.
-        $idPemesanan = Pembayaran::where('order_id_midtrans', $d['order_id'])->where('jenis', 'sewa')->value('id_pemesanan');
+        $idPemesanan = Pembayaran::where('order_id_midtrans', $d['order_id'])->whereIn('jenis', ['sewa', 'perpanjangan'])->value('id_pemesanan');
         if (! $idPemesanan) {
             Log::info('Webhook Midtrans untuk order tak dikenal diabaikan', ['order_id' => $d['order_id']]);
 
@@ -68,12 +69,12 @@ class MidtransWebhookService
         $status = $d['transaction_status'] ?? null;
 
         return match (true) {
-            $status === 'settlement' => $this->lunas($pemesanan, $bayar, $d),
+            $status === 'settlement' => $this->lunasAtauPerpanjangan($pemesanan, $bayar, $d),
             // Kartu: capture baru berarti uang pasti masuk bila fraud_status accept (atau tidak dikirim). "challenge" ditahan
             // Midtrans untuk ditinjau; hasilnya datang sebagai settlement, deny, atau cancel.
             $status === 'capture' => ($d['fraud_status'] ?? 'accept') === 'accept'
-                ? $this->lunas($pemesanan, $bayar, $d) : null,
-            $status === 'expire' => $this->kedaluwarsa($pemesanan, $bayar),
+                ? $this->lunasAtauPerpanjangan($pemesanan, $bayar, $d) : null,
+            $status === 'expire' => $bayar->jenis === 'perpanjangan' ? $this->ditolak($bayar) : $this->kedaluwarsa($pemesanan, $bayar),
             in_array($status, ['deny', 'cancel'], true) => $this->ditolak($bayar),
             in_array($status, ['refund', 'partial_refund', 'chargeback'], true) => $this->dilaporkan($bayar, $status),
             default => null, // pending dan status tak dikenal: tidak ada perubahan
@@ -93,6 +94,76 @@ class MidtransWebhookService
         );
 
         return null;
+    }
+
+    private function lunasAtauPerpanjangan(Pemesanan $pemesanan, Pembayaran $bayar, array $d): ?array
+    {
+        return $bayar->jenis === 'perpanjangan' ? $this->perpanjanganLunas($pemesanan, $bayar, $d) : $this->lunas($pemesanan, $bayar, $d);
+    }
+
+    /**
+     * Perpanjangan dibayar: tgl_kembali, durasi, dan total_biaya bertambah, unit tetap. Bila pesanan sudah tidak berjalan
+     * atau hari tambahan sudah dipakai pesanan lain, pesanan tidak diubah dan uang dikembalikan penuh (pola yang sama
+     * dengan pembayaran sewa yang terlambat).
+     */
+    private function perpanjanganLunas(Pemesanan $pemesanan, Pembayaran $bayar, array $d): ?array
+    {
+        if (in_array($bayar->status, ['lunas', 'dikembalikan'], true)) {
+            return null; // notifikasi ulang
+        }
+        if ((int) round((float) ($d['gross_amount'] ?? 0)) !== (int) $bayar->jumlah) {
+            Log::warning('Webhook Midtrans: nominal tidak cocok, diabaikan', ['order_id' => $d['order_id']]);
+
+            return null;
+        }
+
+        if ($pemesanan->jenis_sewa === 'dengan_sopir') {
+            Pengaturan::query()->whereKey('jumlah_sopir')->lockForUpdate()->first();
+        }
+        TipeKendaraan::query()->lockForUpdate()->find($pemesanan->id_tipe);
+
+        $metode = $d['payment_type'] ?? null;
+        $hari = (int) $bayar->tambah_hari;
+
+        $layak = $pemesanan->status === 'berjalan';
+        if ($layak) {
+            try {
+                $this->pemesanan->periksaJatahPerpanjangan($pemesanan, $hari);
+            } catch (ApiException) {
+                $layak = false;
+            }
+        }
+
+        if ($layak) {
+            $bayar->update(['status' => 'lunas', 'metode' => $metode, 'tgl_bayar' => now()]);
+            Pembayaran::where('id_pemesanan', $pemesanan->id_pemesanan)->where('jenis', 'perpanjangan')
+                ->where('status', 'menunggu')->where('id_pembayaran', '!=', $bayar->id_pembayaran)->update(['status' => 'gagal']);
+            $kembaliBaru = $pemesanan->tgl_kembali->copy()->addDays($hari);
+            $pemesanan->update([
+                'tgl_kembali' => $kembaliBaru->toDateString(),
+                'durasi' => $pemesanan->durasi + $hari,
+                'total_biaya' => $pemesanan->total_biaya + $bayar->jumlah,
+            ]);
+            LogAktivitas::catat(
+                "Perpanjangan {$hari} hari dibayar, tanggal kembali menjadi {$kembaliBaru->toDateString()}",
+                null, 'pemesanan', $pemesanan->id_pemesanan
+            );
+
+            return null;
+        }
+
+        $cara = Pembayaran::caraRefundUntuk($metode);
+        $bayar->update([
+            'status' => 'lunas', 'metode' => $metode, 'tgl_bayar' => now(),
+            'refund_cara' => $cara, 'refund_selesai' => false,
+        ]);
+        LogAktivitas::catat(
+            'Pembayaran perpanjangan masuk tetapi tidak bisa diterapkan, dana dikembalikan penuh'
+                .($cara === 'transfer_admin' ? ' (menunggu transfer admin)' : ' lewat Midtrans'),
+            null, 'pemesanan', $pemesanan->id_pemesanan
+        );
+
+        return $cara === 'midtrans' ? [$bayar->id_pembayaran, $bayar->order_id_midtrans, (int) $bayar->jumlah] : null;
     }
 
     private function lunas(Pemesanan $pemesanan, Pembayaran $bayar, array $d): ?array

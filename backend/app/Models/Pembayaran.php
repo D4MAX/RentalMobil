@@ -49,10 +49,17 @@ class Pembayaran extends Model
         return self::kodeDari($this->order_id_midtrans);
     }
 
-    /** Pembayaran sewa yang sudah lunas (dasar refund). */
+    /** Pembayaran sewa (awal atau perpanjangan) yang sudah lunas (dasar refund). */
     public function scopeSewaLunas($query)
     {
-        return $query->where('jenis', 'sewa')->where('status', 'lunas');
+        return $query->whereIn('jenis', ['sewa', 'perpanjangan'])->where('status', 'lunas');
+    }
+
+    /** Perpanjangan yang masih bisa dibayar: menunggu dan belum lewat batas bayar sejak dibuat (sama dengan masa berlaku token Snap). */
+    public function scopePerpanjanganMenunggu($query)
+    {
+        return $query->where('jenis', 'perpanjangan')->where('status', 'menunggu')
+            ->where('created_at', '>', now()->subMinutes(config('rental.batas_bayar_menit')));
     }
 
     public function pemesanan()

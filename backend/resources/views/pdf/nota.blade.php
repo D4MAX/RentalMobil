@@ -53,6 +53,15 @@
         <tr class="total"><td colspan="3">Total biaya sewa</td><td class="kanan">{{ $rupiah($total) }}</td></tr>
     </table>
 
+    @if (! empty($perpanjangan))
+        <table class="rincian">
+            <tr><th>Perpanjangan sewa (sudah termasuk dalam total di atas)</th><th class="kanan">Tanggal bayar</th><th class="kanan">Tambah hari</th><th class="kanan">Jumlah</th></tr>
+            @foreach ($perpanjangan as $x)
+                <tr><td>Perpanjangan</td><td class="kanan">{{ $x['tgl_bayar'] ?? '-' }}</td><td class="kanan">{{ $x['tambah_hari'] }}</td><td class="kanan">{{ $rupiah($x['jumlah']) }}</td></tr>
+            @endforeach
+        </table>
+    @endif
+
     <table>
         <tr>
             <td><strong>Pembayaran</strong><br>{{ $pembayaran['status'] }}@if ($pembayaran['metode']) ({{ $pembayaran['metode'] }})@endif</td>

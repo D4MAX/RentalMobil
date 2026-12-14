@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AjukanPembatalanRequest;
 use App\Exceptions\ApiException;
 use App\Http\Requests\Api\PemesananRequest;
+use App\Http\Requests\Api\PerpanjangRequest;
 use App\Http\Requests\Api\ReviewRequest;
 use App\Http\Resources\PemesananUserResource;
 use App\Models\Pemesanan;
@@ -66,6 +67,20 @@ class PemesananController extends Controller
         $akun = $request->user();
 
         return response()->json(['data' => $this->pemesanan->bayarLagi($akun, $akun->pelanggan, $id)]);
+    }
+
+    public function perpanjang(PerpanjangRequest $request, int $id): JsonResponse
+    {
+        $akun = $request->user();
+
+        return response()->json(['data' => $this->pemesanan->perpanjang($akun, $akun->pelanggan, $id, (int) $request->validated('tambah_hari'))], 201);
+    }
+
+    public function bayarPerpanjangan(Request $request, int $id): JsonResponse
+    {
+        $akun = $request->user();
+
+        return response()->json(['data' => $this->pemesanan->bayarLagiPerpanjangan($akun, $akun->pelanggan, $id)]);
     }
 
     public function batalkan(Request $request, int $id): JsonResponse

@@ -315,6 +315,9 @@ class AdminPemesananService
         if ($p->status !== 'berjalan') {
             throw new ApiException('Hanya pesanan berjalan yang bisa diselesaikan', 'STATUS_TIDAK_VALID');
         }
+        if (Pembayaran::where('id_pemesanan', $p->id_pemesanan)->perpanjanganMenunggu()->exists()) {
+            throw new ApiException('Masih ada perpanjangan sewa yang menunggu pembayaran', 'PERPANJANGAN_MENUNGGU');
+        }
         if (config('rental.batasi_tanggal') && now()->toDateString() < $p->tgl_kembali->toDateString()) {
             throw new ApiException('Pesanan baru bisa diselesaikan pada atau setelah tanggal selesai sewa ('.$p->tgl_kembali->toDateString().')', 'PENYELESAIAN_BELUM_WAKTUNYA');
         }
@@ -389,7 +392,7 @@ class AdminPemesananService
     {
         return DB::transaction(function () use ($admin, $id, $idPembayaran) {
             $this->kunciPesanan($id);
-            $menunggu = Pembayaran::query()->where('id_pemesanan', $id)->sewaLunas()
+            $menunggu = Pembayaran::query()->where('id_pemesanan', $id)->whereIn('jenis', ['sewa', 'perpanjangan'])->where('status', 'lunas')
                 ->where('refund_cara', 'transfer_admin')->where('refund_selesai', false)
                 ->when($idPembayaran, fn ($q) => $q->where('id_pembayaran', $idPembayaran))
                 ->orderBy('id_pembayaran')->lockForUpdate()->get();

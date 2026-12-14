@@ -47,6 +47,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/pemesanan', [PemesananController::class, 'index']);
             Route::get('/pemesanan/{id}', [PemesananController::class, 'show'])->whereNumber('id');
             Route::post('/pemesanan/{id}/pembayaran', [PemesananController::class, 'bayar'])->whereNumber('id');
+            Route::post('/pemesanan/{id}/perpanjang', [PemesananController::class, 'perpanjang'])->whereNumber('id');
+            Route::post('/pemesanan/{id}/perpanjang/pembayaran', [PemesananController::class, 'bayarPerpanjangan'])->whereNumber('id');
             Route::post('/pemesanan/{id}/batalkan', [PemesananController::class, 'batalkan'])->whereNumber('id');
             Route::post('/pemesanan/{id}/ajukan-pembatalan', [PemesananController::class, 'ajukanPembatalan'])->whereNumber('id');
             Route::get('/pemesanan/{id}/nota', [PemesananController::class, 'nota'])->whereNumber('id');

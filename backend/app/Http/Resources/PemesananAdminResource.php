@@ -23,6 +23,7 @@ class PemesananAdminResource
             'plat_nomor' => $p->kendaraan?->plat_nomor,
             'tgl_mulai' => $p->tgl_mulai->toDateString(),
             'status' => $p->status,
+            'aksi' => self::aksiTanggal($p),
         ] + $p->ringkasTagihan();
     }
 
@@ -54,7 +55,7 @@ class PemesananAdminResource
                 'provinsi' => $pelanggan->provinsi, 'kota' => $pelanggan->kota, 'no_identitas' => $pelanggan->no_identitas,
             ],
             'riwayat_pembayaran' => $p->pembayaran->sortBy('id_pembayaran')->map(fn ($b) => [
-                'jenis' => $b->jenis, 'metode' => $b->metode, 'jumlah' => $b->jumlah, 'status' => $b->status, 'catatan' => $b->catatan,
+                'jenis' => $b->jenis, 'tambah_hari' => $b->tambah_hari, 'metode' => $b->metode, 'jumlah' => $b->jumlah, 'status' => $b->status, 'catatan' => $b->catatan,
                 'order_id' => $b->order_id_midtrans, 'kode_pembayaran' => $b->kode_pembayaran, 'tgl_bayar' => $b->tgl_bayar?->toIso8601String(),
             ])->values()->all(),
             'refund' => $refund ? [
@@ -98,8 +99,28 @@ class PemesananAdminResource
     /** Refund yang harus ditransfer admin dan belum selesai, apa pun status pesanannya. */
     public static function refundMenunggu(Pemesanan $p)
     {
-        return $p->pembayaran->filter(fn ($b) => $b->jenis === 'sewa' && $b->status === 'lunas'
+        return $p->pembayaran->filter(fn ($b) => in_array($b->jenis, ['sewa', 'perpanjangan'], true) && $b->status === 'lunas'
             && $b->refund_cara === 'transfer_admin' && ! $b->refund_selesai);
+    }
+
+    /**
+     * Tombol serah terima dan selesaikan menurut batas tanggal operasional (rental.batasi_tanggal), sama dengan yang
+     * ditegakkan AdminPemesananService. tgl_kembali sudah memuat perpanjangan lunas. Tanggal paling cepat hanya diisi
+     * bila aksinya relevan dan pembatasan aktif. Dipakai daftar (ringkas) dan detail.
+     */
+    public static function aksiTanggal(Pemesanan $p): array
+    {
+        $batasi = (bool) config('rental.batasi_tanggal');
+        $hariIni = now()->toDateString();
+        $serah = $p->status === 'dikonfirmasi';
+        $selesai = $p->status === 'berjalan';
+
+        return [
+            'bisa_serahkan' => $serah && (! $batasi || $hariIni >= $p->tgl_mulai->toDateString()),
+            'bisa_selesaikan' => $selesai && (! $batasi || $hariIni >= $p->tgl_kembali->toDateString()),
+            'serah_paling_cepat' => $serah && $batasi ? $p->tgl_mulai->toDateString() : null,
+            'selesai_paling_cepat' => $selesai && $batasi ? $p->tgl_kembali->toDateString() : null,
+        ];
     }
 
     /**
@@ -109,16 +130,19 @@ class PemesananAdminResource
     public static function aksi(Pemesanan $p): array
     {
         $tagihanMenunggu = $p->pembayaran->where('jenis', 'tambahan')->where('status', 'menunggu')->isNotEmpty();
+        $tanggal = self::aksiTanggal($p);
         $jaminanDitahan = $p->jenis_sewa === 'lepas_kunci' && $p->jaminan->isNotEmpty() && ! $p->jaminan->every->dikembalikan;
 
         return [
-            'bisa_serahkan' => $p->status === 'dikonfirmasi',
-            'bisa_selesaikan' => $p->status === 'berjalan',
+            'bisa_serahkan' => $tanggal['bisa_serahkan'],
+            'bisa_selesaikan' => $tanggal['bisa_selesaikan'],
             'bisa_setujui' => $p->status === 'pengajuan_pembatalan',
             'bisa_tolak' => $p->status === 'pengajuan_pembatalan',
             'bisa_refund_selesai' => self::refundMenunggu($p)->isNotEmpty(),
             'bisa_tandai_lunas' => $p->status === 'selesai' && $tagihanMenunggu,
             'bisa_kembalikan_jaminan' => $p->status === 'selesai' && $jaminanDitahan && ! $tagihanMenunggu,
+            'serah_paling_cepat' => $tanggal['serah_paling_cepat'],
+            'selesai_paling_cepat' => $tanggal['selesai_paling_cepat'],
         ];
     }
 

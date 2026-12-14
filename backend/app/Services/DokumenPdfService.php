@@ -40,6 +40,8 @@ class DokumenPdfService
                 'status' => $bayar?->status ?? '-', 'metode' => $bayar?->metode, 'kode_pembayaran' => $bayar?->kode_pembayaran,
                 'tgl_bayar' => $bayar?->tgl_bayar?->format('Y-m-d H:i'),
             ],
+            'perpanjangan' => $p->pembayaran->where('jenis', 'perpanjangan')->where('status', 'lunas')->sortBy('id_pembayaran')
+                ->map(fn ($b) => ['tambah_hari' => $b->tambah_hari, 'jumlah' => $b->jumlah, 'tgl_bayar' => $b->tgl_bayar?->format('Y-m-d')])->values()->all(),
             'tagihanTambahan' => $tambahan ? ['jumlah' => $tambahan->jumlah, 'status' => $tambahan->status] : null,
             'kantor' => ['alamat' => Pengaturan::ambil('alamat'), 'telepon' => Pengaturan::ambil('telepon'), 'email' => Pengaturan::ambil('email')],
             'rupiah' => fn ($n) => self::rupiah($n),

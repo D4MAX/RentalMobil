@@ -199,14 +199,27 @@ Daftar pesanan milik user. Query: `tab` (`berlangsung` berisi `menunggu_pembayar
   "pembayaran": {"metode": "qris", "status": "lunas", "kode_pembayaran": "PSN-0015-1"},
   "tagihan_tambahan": null, "tagihan_tambahan_belum_lunas": false, "label_status_tampilan": "Dikonfirmasi", "jaminan": null, "hasil_pemeriksaan": null,
   "aksi": {"bisa_bayar": false, "bisa_batalkan": false, "bisa_ajukan_pembatalan": true,
-           "bisa_review": false, "bisa_unduh_nota": true, "bisa_perpanjang": false, "bisa_pesan_lagi": false}
+           "bisa_review": false, "bisa_unduh_nota": true, "bisa_perpanjang": false, "bisa_pesan_lagi": false,
+           "tarif_per_hari": null, "maks_perpanjang_hari": null}
 }}
 ```
-Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditampilkan). Nilainya dihitung dari status dan tanggal. `bisa_perpanjang` hanya `true` saat status `berjalan`; tombol Perpanjang sewa membuka Katalog dengan tanggal mulai sehari setelah `tgl_kembali`.
+Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditampilkan). Nilainya dihitung dari status dan tanggal. `bisa_perpanjang` hanya `true` saat status `berjalan` dan tidak ada perpanjangan yang menunggu pembayaran; tombol Perpanjang sewa memanggil `POST /pemesanan/{id}/perpanjang` (bukan membuat pesanan baru). `aksi.tarif_per_hari` (angka yang sama persis dengan yang dipakai backend menagih: `total_biaya / durasi`) dan `aksi.maks_perpanjang_hari` (batas `tambah_hari`, config `rental.maks_perpanjang_hari`) terisi hanya saat status `berjalan`, selain itu `null`; tampilan memakainya untuk perkiraan biaya (tarif x tambah hari) dan pilihan hari.
 
 ### POST `/pemesanan/{id}/pembayaran`
 Mengembalikan `snap_token` baru untuk pesanan `menunggu_pembayaran` yang belum lewat `batas_pembayaran` (tombol Bayar sekarang).
 - **200:** `{"data": {"snap_token": "...", "batas_pembayaran": "..."}}`. **409** `PEMBAYARAN_KEDALUWARSA` jika sudah lewat.
+
+### POST `/pemesanan/{id}/perpanjang`
+Perpanjang sewa: menambah durasi pada **pesanan yang sama**. Body: `tambah_hari` (bilangan bulat, 1 sampai `config('rental.maks_perpanjang_hari')`, bawaan 7; env `RENTAL_MAKS_PERPANJANG_HARI`; di luar itu 422).
+- Syarat: pesanan milik sendiri (selain itu 404), status `berjalan` (selain itu **409** `STATUS_TIDAK_VALID`), dan tidak ada perpanjangan lain yang menunggu pembayaran (**409** `PERPANJANGAN_MENUNGGU`).
+- Ketersediaan: hari tambahan (sehari setelah `tgl_kembali` sampai `tgl_kembali` baru) harus punya sisa unit tipe, dan sopir bila dengan sopir, terhadap pesanan lain yang dikonfirmasi, berjalan, pengajuan pembatalan, atau menunggu pembayaran yang belum lewat batas. Pesanan ini tidak dihitung di rentang itu: unitnya tetap dipegang. Gagal: **409** `UNIT_TIDAK_TERSEDIA` atau `SOPIR_TIDAK_TERSEDIA`.
+- Biaya = tarif harian pesanan x `tambah_hari`. Tarif harian = `total_biaya / durasi` (tarif saat pesanan dibuat; `durasi` dan `total_biaya` ikut bertambah tiap perpanjangan, jadi tarifnya tetap).
+- Membuat pembayaran `jenis = perpanjangan`, `status = menunggu`, kolom `tambah_hari`, `order_id` mengikuti pola `PSN-0015-{urut}-{acak}` (urutan dihitung bersama pembayaran sewa). Masa berlaku token = `batas_bayar_menit` (60 menit) sejak dibuat; sesudahnya perpanjangan itu tidak lagi dianggap menunggu.
+- **201:** `{"data": {"tambah_hari": 2, "jumlah": 600000, "tgl_kembali_baru": "2026-12-16", "batas_pembayaran": "...", "midtrans": {"snap_token": "...", "kode_pembayaran": "PSN-0015-2"}}}`. **502** `PEMBAYARAN_GAGAL` bila Midtrans gagal (percobaan ditandai `gagal`, pesanan tidak berubah).
+- Pesanan baru berubah saat webhook `settlement`/`capture` (lihat bagian webhook). Selama ada perpanjangan menunggu: perpanjangan baru ditolak, dan penyelesaian/pengembalian oleh admin ditolak **409** `PERPANJANGAN_MENUNGGU`. Pembatalan dan pengajuan pembatalan memang hanya untuk status `menunggu_pembayaran` dan `dikonfirmasi`, jadi tidak pernah berlaku pada pesanan berjalan.
+
+### POST `/pemesanan/{id}/perpanjang/pembayaran`
+Bayar ulang bila token kedaluwarsa atau popup ditutup: snap token baru (percobaan pembayaran baru dengan `order_id` baru, `tambah_hari` dan `jumlah` sama) untuk perpanjangan yang masih menunggu. **200** dengan bentuk data sama seperti di atas; **409** `STATUS_TIDAK_VALID` bila tidak ada perpanjangan menunggu. Token mana pun yang dibayar dikenali; percobaan lainnya menjadi `gagal`.
 
 ### POST `/pemesanan/{id}/batalkan`
 Hanya status `menunggu_pembayaran` (belum ada uang). Body kosong (konfirmasi "yakin?" di tampilan).
@@ -235,6 +248,8 @@ Menerima notifikasi pembayaran Midtrans. Wajib memeriksa `signature_key = sha512
 | `expire` | pembayaran `gagal`, pesanan `dibatalkan`, unit dilepas |
 | `deny` atau `cancel` | pembayaran `gagal`, pesanan tetap `menunggu_pembayaran` sampai kedaluwarsa |
 | `pending` | tidak ada perubahan |
+
+Untuk pembayaran `jenis = perpanjangan`: `settlement`/`capture` memajukan `tgl_kembali` sebanyak `tambah_hari`, menambah `durasi` dan `total_biaya` (sebesar `jumlah`), unit tetap sama, status pesanan tetap `berjalan`, dan mencatat log "Perpanjangan N hari dibayar" dari Sistem. Jatah hari tambahan dicek ulang di dalam transaksi; bila pesanan sudah tidak `berjalan` atau hari itu sudah dipakai pesanan lain, pesanan tidak diubah dan pembayaran direfund penuh (pola sama dengan pembayaran sewa terlambat). `expire`, `deny`, dan `cancel` hanya menjadikan pembayaran itu `gagal`; pesanan tidak berubah. Nominal tidak cocok diabaikan. Idempoten.
 
 Webhook bersifat idempoten (notifikasi yang sama dua kali tidak mengubah apa pun). Respons selalu **200** setelah diproses: `{"status": "berhasil", "message": "Notifikasi diterima"}` (sebelumnya `{"message": "OK"}`).
 
@@ -319,10 +334,10 @@ Hapus tipe dan unit adalah **soft delete** (data bisa dipulihkan). Semua endpoin
 ## 9. Admin: pemesanan
 
 ### GET `/admin/pemesanan`
-Query: `status`, `q` (nomor atau nama pelanggan), `page`, `per_page`. **200:** daftar ringkas (`id`, `nomor`, `tgl_pesan`, `pelanggan.nama`, `tipe`, `plat_nomor`, `tgl_mulai`, `status`). Tidak ada tombol aksi di daftar.
+Query: `status`, `q` (nomor atau nama pelanggan), `page`, `per_page`. **200:** daftar ringkas (`id`, `nomor`, `tgl_pesan`, `pelanggan.nama`, `tipe`, `plat_nomor`, `tgl_mulai`, `status`, tiga field tagihan/perpanjangan). Daftar hanya memuat objek `aksi` berisi `bisa_serahkan`, `bisa_selesaikan`, `serah_paling_cepat`, `selesai_paling_cepat` per baris, dengan aturan yang sama persis seperti di detail (lihat di bawah; `tgl_kembali` sudah termasuk perpanjangan lunas). Tombol lain tidak ada di daftar.
 
 ### GET `/admin/pemesanan/{id}`
-Detail lengkap: semua field detail user, ditambah `pelanggan` (nama, no_hp, email, provinsi, kota, no_identitas), `serah_terima`, `jaminan`, `pengembalian`, `review`, `catatan_admin`, dan `log_aktivitas` (`waktu`, `aksi`, `oleh`: nama admin atau "Sistem" atau "Pelanggan"). Objek `aksi` berisi `bisa_serahkan`, `bisa_selesaikan`, `bisa_setujui`, `bisa_tolak`, `bisa_refund_selesai`, `bisa_tandai_lunas`, `bisa_kembalikan_jaminan` (tidak ada pengingat dan tidak ada tombol pembatalan oleh admin). Detail juga memuat `refund`, `refund_menunggu[]`, `alasan_pengajuan`, `alasan_pembatalan`, dan `status_sebelumnya`.
+Detail lengkap: semua field detail user, ditambah `pelanggan` (nama, no_hp, email, provinsi, kota, no_identitas), `serah_terima`, `jaminan`, `pengembalian`, `review`, `catatan_admin`, dan `log_aktivitas` (`waktu`, `aksi`, `oleh`: nama admin atau "Sistem" atau "Pelanggan"). Objek `aksi` berisi `bisa_serahkan`, `bisa_selesaikan`, `bisa_setujui`, `bisa_tolak`, `bisa_refund_selesai`, `bisa_tandai_lunas`, `bisa_kembalikan_jaminan`, `serah_paling_cepat`, `selesai_paling_cepat` (tidak ada pengingat dan tidak ada tombol pembatalan oleh admin). Bila `rental.batasi_tanggal` aktif, `bisa_serahkan` false selama hari ini (tanggal Jakarta) sebelum `tgl_mulai`, dan `bisa_selesaikan` false selama sebelum `tgl_kembali` (sudah termasuk perpanjangan lunas). `serah_paling_cepat` (= `tgl_mulai`, saat status `dikonfirmasi`) dan `selesai_paling_cepat` (= `tgl_kembali`, saat status `berjalan`) berisi tanggal `YYYY-MM-DD` agar tampilan bisa menjelaskan tombol yang nonaktif; selain itu `null`, juga bila pembatasan mati. Aturan penolakan di endpoint (`PENYELESAIAN_BELUM_WAKTUNYA` dan serah terima sebelum `tgl_mulai`) tidak berubah. Detail juga memuat `refund`, `refund_menunggu[]`, `alasan_pengajuan`, `alasan_pembatalan`, dan `status_sebelumnya`.
 
 ### PUT `/admin/pemesanan/{id}/catatan`
 Body: `catatan_admin`. **200.**
@@ -479,7 +494,7 @@ Body: `interval_km` (> 0, bawaan 5000). **200:** status pengingat dihitung ulang
                 "per_status": {"dikonfirmasi": 2, "berjalan": 1, "selesai": 2, "dibatalkan": 1}},
   "data": [{"tgl_mulai": "...", "nomor": "...", "pelanggan": "...", "unit": "...", "status": "...", "sewa": 900000, "tagihan_tambahan": 0}]}}
 ```
-`total_pendapatan` hanya menjumlah pesanan berstatus `dikonfirmasi`, `berjalan`, dan `selesai` (biaya sewa + tagihan tambahan). Jika `data` kosong, tampilan menampilkan "tidak ada data pada periode ini" dan admin memilih periode lain (respons tetap 200).
+`total_pendapatan` hanya menjumlah pesanan berstatus `dikonfirmasi`, `berjalan`, dan `selesai` (biaya sewa + tagihan tambahan). Biaya sewa memakai `total_biaya`, yang baru bertambah saat perpanjangan lunas, sehingga perpanjangan yang masih menunggu, gagal, atau kedaluwarsa tidak dihitung. Jika `data` kosong, tampilan menampilkan "tidak ada data pada periode ini" dan admin memilih periode lain (respons tetap 200).
 
 ### GET `/admin/laporan/pdf`
 Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total pendapatan). **409** `DATA_KOSONG` jika tidak ada data (tombol PDF dinonaktifkan di tampilan).
@@ -493,7 +508,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
    - Untuk `dengan_sopir`, `jumlah_sopir` (pengaturan) juga dihitung dengan cara yang sama; pengaturan kosong berarti tidak dibatasi.
 2. **Tanggal kembali:** `tgl_kembali = tgl_mulai + durasi - 1`.
 3. **Biaya sewa:** `total_biaya = tarif_per_hari × durasi`; tarif dari tipe sesuai `jenis_sewa` dan `transmisi`.
-4. **Denda keterlambatan:** `hari_terlambat = max(0, tanggal_kembali_aktual - tgl_kembali)` (selisih tanggal kalender; sampai 23.59 tanggal kembali tidak terlambat). `denda = hari_terlambat × tarif_per_hari` pesanan itu.
+4. **Denda keterlambatan:** `hari_terlambat = max(0, tanggal_kembali_aktual - tgl_kembali)` (selisih tanggal kalender; sampai 23.59 tanggal kembali tidak terlambat). `denda = hari_terlambat × tarif_per_hari` pesanan itu. `tgl_kembali` yang dipakai adalah yang sudah diperbarui oleh perpanjangan lunas.
 5. **Tagihan tambahan:** `denda + biaya_kekurangan_bbm + jumlah biaya kerusakan + jumlah biaya_tambahan`.
 6. **Status servis unit:** dari servis `selesai` terakhir. `perlu_servis` jika `km_terakhir >= km_berikutnya` atau hari ini `>= tgl_berikutnya`. `segera` jika sisa km `<= 1000` atau sisa hari `<= 30`. `aman` selain itu. Unit yang belum pernah diservis memakai patokan saat diinput: `km_berikutnya = km_awal + interval_km` (`km_awal` = kilometer saat unit dibuat, default 0) dan `tgl_berikutnya = tanggal unit dibuat + 6 bulan`; `servis_terakhir` tetap `null` dan `km_sejak_servis` dihitung dari `km_awal`. Setelah ada servis selesai, patokan pindah ke servis terakhir.
 7. **Batas pembatalan:** pengajuan hanya jika hari ini `<= tgl_mulai - 1 hari`.
@@ -544,6 +559,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | `UNIT_TIDAK_TERSEDIA` | 409 | tidak ada unit tipe itu pada tanggal tersebut |
 | `SOPIR_TIDAK_TERSEDIA` | 409 | sopir tidak cukup pada tanggal itu |
 | `PEMBAYARAN_KEDALUWARSA` | 409 | lewat batas 1 jam |
+| `PERPANJANGAN_MENUNGGU` | 409 | sudah ada perpanjangan menunggu pembayaran (perpanjangan baru, atau penyelesaian oleh admin) |
 | `LEWAT_BATAS_H1` | 409 | pengajuan pembatalan lewat H-1 |
 | `STATUS_TIDAK_VALID` | 409 | aksi tidak boleh pada status pesanan saat ini |
 | `SUDAH_ADA_REVIEW` | 409 | review hanya sekali per pesanan |
@@ -565,6 +581,7 @@ Daftar dan detail pesanan (pelanggan dan admin) memuat tiga field turunan; statu
 
 - `tagihan_tambahan`: `null`, atau `{"jumlah": 530000, "catatan": "Denda keterlambatan: 2 hari\nKerusakan depan: Bemper penyok\nBiaya antar: Di luar area yang ditentukan", "status": "menunggu|lunas", "lunas": false}`. `catatan` memuat jenis dan alasan tiap komponen (satu baris per komponen) dan disimpan di kolom `pembayaran.catatan`.
 - `tagihan_tambahan_belum_lunas`: `true` bila ada tagihan tambahan berstatus `menunggu`.
+- `perpanjangan`: `null` bila belum pernah diperpanjang; selain itu `{"jumlah_hari": 2, "biaya": 600000, "status": "menunggu|lunas|gagal", "menunggu": null}`. `jumlah_hari` dan `biaya` hanya menjumlah yang sudah lunas; `status` = `menunggu` bila ada permintaan yang belum lewat batas bayar, selain itu `lunas` bila ada yang lunas, selain itu `gagal`; `menunggu` berisi `{tambah_hari, jumlah, batas_pembayaran}` selama menunggu. Riwayat pembayaran di detail admin memuat `jenis: perpanjangan` dan `tambah_hari`.
 - `label_status_tampilan`: teks status untuk tampilan, mis. `Selesai, menunggu pelunasan tagihan` bila pesanan `selesai` dan tagihan belum lunas.
 
 Detail pesanan admin memuat `unit_perlu_servis_awal` (true bila pesanan `berjalan` dan pengingat unit `perlu_servis`): tampilan memakainya sebagai nilai awal centang `unit_perlu_servis` di form pengembalian, admin tetap bisa mengubahnya. Riwayat pembayaran di detail admin juga memuat `catatan`. Daftar servis `sedang_servis` dan `riwayat` memuat `catatan` (isi dari saat servis dicatat).

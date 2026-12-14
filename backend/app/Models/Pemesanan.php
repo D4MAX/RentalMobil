@@ -58,9 +58,11 @@ class Pemesanan extends Model
             'bisa_ajukan_pembatalan' => $this->bisaAjukanPembatalan(),
             'bisa_review' => $this->status === 'selesai' && ! $this->review,
             'bisa_unduh_nota' => in_array($this->status, ['dikonfirmasi', 'berjalan', 'selesai', 'pengajuan_pembatalan'], true),
-            // Perpanjang sewa: tombol membuka Katalog dengan tanggal mulai tgl_kembali + 1 hari (dihitung tampilan)
-            'bisa_perpanjang' => $this->status === 'berjalan',
+            'bisa_perpanjang' => $this->status === 'berjalan' && ! $this->perpanjanganMenunggu(),
             'bisa_pesan_lagi' => in_array($this->status, ['selesai', 'dibatalkan'], true),
+            // Dasar perkiraan biaya perpanjangan di tampilan: tarif yang sama persis dengan yang ditagih backend
+            'tarif_per_hari' => $this->status === 'berjalan' ? $this->tarifPerHari() : null,
+            'maks_perpanjang_hari' => $this->status === 'berjalan' ? (int) config('rental.maks_perpanjang_hari') : null,
         ];
     }
 
@@ -76,6 +78,36 @@ class Pemesanan extends Model
     public function tagihanTambahanBelumLunas(): bool
     {
         return $this->pembayaran->where('jenis', 'tambahan')->where('status', 'menunggu')->isNotEmpty();
+    }
+
+    /** Perpanjangan yang menunggu pembayaran (belum lewat batas bayar), atau null. Butuh relasi pembayaran. */
+    public function perpanjanganMenunggu(): ?Pembayaran
+    {
+        $batas = now()->subMinutes(config('rental.batas_bayar_menit'));
+
+        return $this->pembayaran->where('jenis', 'perpanjangan')->where('status', 'menunggu')
+            ->filter(fn ($b) => $b->created_at->gt($batas))->sortByDesc('id_pembayaran')->first();
+    }
+
+    /** Ringkasan perpanjangan untuk tampilan (null bila belum pernah): total yang sudah lunas, status terakhir, dan permintaan yang sedang menunggu. */
+    public function ringkasPerpanjangan(): ?array
+    {
+        $semua = $this->pembayaran->where('jenis', 'perpanjangan');
+        if ($semua->isEmpty()) {
+            return null;
+        }
+        $lunas = $semua->where('status', 'lunas');
+        $menunggu = $this->perpanjanganMenunggu();
+
+        return [
+            'jumlah_hari' => (int) $lunas->sum('tambah_hari'),
+            'biaya' => (int) $lunas->sum('jumlah'),
+            'status' => $menunggu ? 'menunggu' : ($lunas->isNotEmpty() ? 'lunas' : 'gagal'),
+            'menunggu' => $menunggu ? [
+                'tambah_hari' => $menunggu->tambah_hari, 'jumlah' => (int) $menunggu->jumlah,
+                'batas_pembayaran' => $menunggu->created_at->copy()->addMinutes(config('rental.batas_bayar_menit'))->toIso8601String(),
+            ] : null,
+        ];
     }
 
     public function labelStatusTampilan(): string
@@ -96,6 +128,7 @@ class Pemesanan extends Model
         return [
             'tagihan_tambahan' => $this->tagihanTambahan(),
             'tagihan_tambahan_belum_lunas' => $this->tagihanTambahanBelumLunas(),
+            'perpanjangan' => $this->ringkasPerpanjangan(),
             'label_status_tampilan' => $this->labelStatusTampilan(),
         ];
     }

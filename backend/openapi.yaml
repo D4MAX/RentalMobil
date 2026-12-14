@@ -794,6 +794,7 @@ paths:
                     kode_pembayaran: PSN-0015-1
                   tagihan_tambahan: null
                   tagihan_tambahan_belum_lunas: false
+                  perpanjangan: null
                   label_status_tampilan: Dikonfirmasi
                   jaminan: null
                   hasil_pemeriksaan: null
@@ -805,6 +806,8 @@ paths:
                     bisa_unduh_nota: true
                     bisa_perpanjang: false
                     bisa_pesan_lagi: false
+                    tarif_per_hari: null
+                    maks_perpanjang_hari: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -847,6 +850,135 @@ paths:
               example:
                 message: Pembayaran tidak diterima dalam 1 jam
                 code: PEMBAYARAN_KEDALUWARSA
+  /api/v1/pemesanan/{id}/perpanjang:
+    post:
+      tags:
+        - Pemesanan (user)
+      summary: Perpanjang sewa (tambah hari pada pesanan berjalan)
+      description: >-
+        Hanya pesanan milik sendiri berstatus berjalan, tanpa perpanjangan lain yang menunggu pembayaran.
+        Hari tambahan (setelah tgl_kembali sampai tgl_kembali baru) harus punya sisa unit (dan sopir bila dengan sopir).
+        Biaya = tarif harian pesanan x tambah_hari. Membuat pembayaran jenis perpanjangan (menunggu) dan snap token;
+        tgl_kembali, durasi, dan total_biaya baru berubah saat webhook settlement.
+      security:
+        - bearerAuth: []
+      parameters:
+        - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tambah_hari]
+              properties:
+                tambah_hari:
+                  type: integer
+                  minimum: 1
+                  description: Maksimal config rental.maks_perpanjang_hari (bawaan 7)
+                  example: 2
+      responses:
+        "201":
+          description: Tagihan perpanjangan dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                data:
+                  tambah_hari: 2
+                  jumlah: 600000
+                  tgl_kembali_baru: "2026-12-16"
+                  batas_pembayaran: "2026-12-14T11:40:00+07:00"
+                  midtrans:
+                    snap_token: mock-snap-token
+                    kode_pembayaran: PSN-0015-2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Pesanan tidak ada atau bukan milik sendiri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Pesanan tidak ditemukan
+                code: TIDAK_DITEMUKAN
+        "409":
+          description: "STATUS_TIDAK_VALID (bukan berjalan), PERPANJANGAN_MENUNGGU, UNIT_TIDAK_TERSEDIA, SOPIR_TIDAK_TERSEDIA"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Masih ada perpanjangan yang menunggu pembayaran
+                code: PERPANJANGAN_MENUNGGU
+        "422":
+          $ref: "#/components/responses/Validation"
+        "502":
+          description: Gateway pembayaran gagal (percobaan ditandai gagal, pesanan tidak berubah)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Tagihan pembayaran gagal dibuat, coba lagi
+                code: PEMBAYARAN_GAGAL
+  /api/v1/pemesanan/{id}/perpanjang/pembayaran:
+    post:
+      tags:
+        - Pemesanan (user)
+      summary: Bayar ulang perpanjangan (snap token baru)
+      description: Untuk perpanjangan yang masih menunggu (token kedaluwarsa atau popup ditutup). Bentuk respons sama dengan POST /perpanjang.
+      security:
+        - bearerAuth: []
+      parameters:
+        - *id003
+      responses:
+        "200":
+          description: Snap token baru
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                data:
+                  tambah_hari: 2
+                  jumlah: 600000
+                  tgl_kembali_baru: "2026-12-16"
+                  batas_pembayaran: "2026-12-14T12:00:00+07:00"
+                  midtrans:
+                    snap_token: mock-snap-token
+                    kode_pembayaran: PSN-0015-3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Pesanan tidak ada atau bukan milik sendiri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Pesanan tidak ditemukan
+                code: TIDAK_DITEMUKAN
+        "409":
+          description: STATUS_TIDAK_VALID (tidak ada perpanjangan yang menunggu)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Tidak ada perpanjangan yang menunggu pembayaran
+                code: STATUS_TIDAK_VALID
+        "502":
+          description: Gateway pembayaran gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Tagihan pembayaran gagal dibuat, coba lagi
+                code: PEMBAYARAN_GAGAL
   /api/v1/pemesanan/{id}/batalkan:
     post:
       tags:
@@ -1064,7 +1196,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Daftar semua pesanan
-      description: Hanya status, tanpa tombol aksi.
+      description: Ringkas. Objek aksi per baris hanya berisi bisa_serahkan, bisa_selesaikan, serah_paling_cepat, selesai_paling_cepat (aturan sama dengan detail).
       security:
         - bearerAuth: []
       parameters:
@@ -1103,6 +1235,11 @@ paths:
                     plat_nomor: null
                     tgl_mulai: "2026-12-10"
                     status: dikonfirmasi
+                    aksi:
+                      bisa_serahkan: false
+                      bisa_selesaikan: false
+                      serah_paling_cepat: "2026-12-10"
+                      selesai_paling_cepat: null
                 meta:
                   page: 1
                   per_page: 10
@@ -1160,6 +1297,7 @@ paths:
                     kode_pembayaran: PSN-0015-1
                   tagihan_tambahan: null
                   tagihan_tambahan_belum_lunas: false
+                  perpanjangan: null
                   label_status_tampilan: Dikonfirmasi
                   jaminan: null
                   hasil_pemeriksaan: null
@@ -1170,6 +1308,8 @@ paths:
                     bisa_tolak: false
                     bisa_tandai_lunas: false
                     bisa_kembalikan_jaminan: false
+                    serah_paling_cepat: null # tgl_mulai bila dikonfirmasi dan rental.batasi_tanggal aktif
+                    selesai_paling_cepat: null # tgl_kembali (hasil perpanjangan) bila berjalan dan pembatasan aktif
                   pelanggan:
                     nama: Budi Santoso
                     no_hp: 081234567890
@@ -2831,7 +2971,17 @@ components:
         bisa_pesan_lagi:
           type: boolean
           example: false
-      description: 7 kunci pada pesanan milik user
+        tarif_per_hari:
+          type: integer
+          nullable: true
+          example: 300000
+          description: Tarif harian yang dipakai backend menagih perpanjangan (total_biaya / durasi). Terisi hanya saat status berjalan, selain itu null.
+        maks_perpanjang_hari:
+          type: integer
+          nullable: true
+          example: 7
+          description: Batas tambah_hari (config rental.maks_perpanjang_hari). Terisi hanya saat status berjalan, selain itu null.
+      description: 9 kunci pada pesanan milik user. bisa_perpanjang true hanya bila status berjalan dan tidak ada perpanjangan menunggu pembayaran.
     RegisterRequest:
       type: object
       properties:

@@ -171,6 +171,28 @@ class AdminPengembalianTest extends TestCase
         $this->kirim($url, $this->bodyTanpaTagihan())->assertOk();
     }
 
+    public function test_pesanan_hasil_perpanjangan_ditolak_sebelum_tgl_kembali_yang_baru(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-14 10:00:00', 'Asia/Jakarta'));
+        // Mulai 12 Des, 3 hari: awalnya kembali 14 Des (hari ini). Perpanjangan lunas +4 hari: kembali 18 Des.
+        $p = $this->berjalan(['tgl_mulai' => '2026-12-12', 'durasi' => 3]);
+        $this->assertSame('2026-12-14', $p->tgl_kembali->toDateString());
+        $bayar = \App\Models\Pembayaran::create(['id_pemesanan' => $p->id_pemesanan, 'jenis' => 'perpanjangan', 'tambah_hari' => 4,
+            'jumlah' => 1200000, 'order_id_midtrans' => $p->nomor.'-2-abc123', 'status' => 'menunggu']);
+        $this->postJson('/api/v1/webhook/midtrans', $notif = [
+            'order_id' => $bayar->order_id_midtrans, 'status_code' => '200', 'gross_amount' => '1200000.00',
+            'transaction_status' => 'settlement', 'payment_type' => 'qris',
+            'signature_key' => hash('sha512', $bayar->order_id_midtrans.'200'.'1200000.00'.config('midtrans.server_key')),
+        ])->assertOk();
+        $this->assertSame('2026-12-18', $p->fresh()->tgl_kembali->toDateString());
+
+        config(['rental.batasi_tanggal' => true]);
+        $url = "/api/v1/admin/pemesanan/{$p->id_pemesanan}/pengembalian";
+        $this->kirim($url, $this->bodyTanpaTagihan())->assertStatus(409)->assertJsonPath('code', 'PENYELESAIAN_BELUM_WAKTUNYA');
+        $this->kirim($url.'/preview', $this->bodyTanpaTagihan())->assertStatus(409)->assertJsonPath('code', 'PENYELESAIAN_BELUM_WAKTUNYA');
+        $this->assertSame('berjalan', $p->fresh()->status);
+    }
+
     // ---- preview ----
 
     public function test_preview_menghitung_ringkasan_persis_seperti_contoh_spek_tanpa_menyimpan(): void

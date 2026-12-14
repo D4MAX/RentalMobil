@@ -186,6 +186,114 @@ class PemesananService
     }
 
     /**
+     * POST /pemesanan/{id}/perpanjang: tambah hari pada pesanan berjalan milik sendiri. Hanya membuat tagihan; tgl_kembali
+     * dan total_biaya baru berubah saat webhook settlement (MidtransWebhookService::perpanjanganLunas).
+     * Tarif harian = tarif saat pesanan dibuat (total_biaya / durasi, keduanya ikut bertambah tiap perpanjangan).
+     */
+    public function perpanjang(Akun $akun, Pelanggan $pelanggan, int $id, int $tambahHari): array
+    {
+        [$pemesanan, $bayar] = DB::transaction(function () use ($akun, $pelanggan, $id, $tambahHari) {
+            $pemesanan = $this->milikLocked($pelanggan, $id);
+            if ($pemesanan->status !== 'berjalan') {
+                throw new ApiException('Hanya pesanan yang sedang berjalan yang bisa diperpanjang', 'STATUS_TIDAK_VALID');
+            }
+            if (Pembayaran::where('id_pemesanan', $id)->perpanjanganMenunggu()->exists()) {
+                throw new ApiException('Masih ada perpanjangan yang menunggu pembayaran', 'PERPANJANGAN_MENUNGGU');
+            }
+
+            // Kunci seperti pemesanan baru: sopir (bila perlu), lalu tipe; pembacaan biasa baru sesudahnya
+            if ($pemesanan->jenis_sewa === 'dengan_sopir') {
+                Pengaturan::query()->whereKey('jumlah_sopir')->lockForUpdate()->first();
+            }
+            TipeKendaraan::query()->lockForUpdate()->findOrFail($pemesanan->id_tipe);
+
+            $this->periksaJatahPerpanjangan($pemesanan, $tambahHari);
+
+            $bayar = Pembayaran::create([
+                'id_pemesanan' => $id,
+                'jenis' => 'perpanjangan',
+                'jumlah' => $pemesanan->tarifPerHari() * $tambahHari,
+                'tambah_hari' => $tambahHari,
+                'order_id_midtrans' => self::orderIdMidtrans($pemesanan->nomor, $this->urutBayar($id)),
+                'status' => 'menunggu',
+            ]);
+            LogAktivitas::catat("Pelanggan meminta perpanjangan {$tambahHari} hari", $akun, 'pemesanan', $id);
+
+            return [$pemesanan, $bayar];
+        });
+
+        return $this->mintaPerpanjangan($akun, $pelanggan, $pemesanan, $bayar);
+    }
+
+    /** POST /pemesanan/{id}/perpanjang/pembayaran: snap token baru untuk perpanjangan yang masih menunggu (token kedaluwarsa atau popup ditutup). */
+    public function bayarLagiPerpanjangan(Akun $akun, Pelanggan $pelanggan, int $id): array
+    {
+        [$pemesanan, $bayar] = DB::transaction(function () use ($pelanggan, $id) {
+            $pemesanan = $this->milikLocked($pelanggan, $id);
+            $lama = Pembayaran::where('id_pemesanan', $id)->perpanjanganMenunggu()->orderByDesc('id_pembayaran')->first();
+            if ($pemesanan->status !== 'berjalan' || ! $lama) {
+                throw new ApiException('Tidak ada perpanjangan yang menunggu pembayaran', 'STATUS_TIDAK_VALID');
+            }
+
+            // Percobaan baru memakai masa berlaku penuh sendiri; yang lama tetap dikenali bila dibayar
+            $bayar = Pembayaran::create([
+                'id_pemesanan' => $id, 'jenis' => 'perpanjangan', 'jumlah' => $lama->jumlah, 'tambah_hari' => $lama->tambah_hari,
+                'order_id_midtrans' => self::orderIdMidtrans($pemesanan->nomor, $this->urutBayar($id)), 'status' => 'menunggu',
+            ]);
+
+            return [$pemesanan, $bayar];
+        });
+
+        return $this->mintaPerpanjangan($akun, $pelanggan, $pemesanan, $bayar);
+    }
+
+    /** Hari tambahan (setelah tgl_kembali) harus punya sisa unit, dan sopir bila dengan sopir. Dipakai juga oleh webhook. */
+    public function periksaJatahPerpanjangan(Pemesanan $pemesanan, int $tambahHari): void
+    {
+        $dari = $pemesanan->tgl_kembali->copy()->addDay()->toDateString();
+        $sampai = $pemesanan->tgl_kembali->copy()->addDays($tambahHari)->toDateString();
+
+        // Pesanan ini tidak ikut terhitung di rentang baru (tgl_kembali-nya sebelum $dari): ia tetap memegang unitnya
+        if (($this->ketersediaan->sisaUnit($dari, $sampai, $pemesanan->id_tipe)[$pemesanan->id_tipe] ?? 0) < 1) {
+            throw new ApiException('Mobil sudah dipesan pada hari tambahan tersebut', 'UNIT_TIDAK_TERSEDIA');
+        }
+        if ($pemesanan->jenis_sewa === 'dengan_sopir') {
+            $sisa = $this->ketersediaan->sisaSopir($dari, $sampai);
+            if ($sisa !== null && $sisa < 1) {
+                throw new ApiException('Sopir tidak tersedia pada hari tambahan tersebut', 'SOPIR_TIDAK_TERSEDIA');
+            }
+        }
+    }
+
+    private function urutBayar(int $idPemesanan): int
+    {
+        return Pembayaran::where('id_pemesanan', $idPemesanan)->whereIn('jenis', ['sewa', 'perpanjangan'])->count() + 1;
+    }
+
+    /** Tagihan Midtrans untuk perpanjangan (di luar transaksi). Gagal: percobaan ditandai gagal, pesanan tidak berubah. */
+    private function mintaPerpanjangan(Akun $akun, Pelanggan $pelanggan, Pemesanan $pemesanan, Pembayaran $bayar): array
+    {
+        $menit = config('rental.batas_bayar_menit');
+        try {
+            $transaksi = $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
+                'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
+            ], $menit);
+        } catch (Throwable $e) {
+            report($e);
+            $bayar->update(['status' => 'gagal']);
+            throw new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
+        }
+
+        return [
+            'tambah_hari' => $bayar->tambah_hari,
+            'jumlah' => (int) $bayar->jumlah,
+            'tgl_kembali_baru' => $pemesanan->tgl_kembali->copy()->addDays($bayar->tambah_hari)->toDateString(),
+            'batas_pembayaran' => $bayar->created_at->copy()->addMinutes($menit)->toIso8601String(),
+            'midtrans' => ['snap_token' => $transaksi->snapToken, 'kode_pembayaran' => Pembayaran::kodeDari($transaksi->orderId)],
+        ];
+    }
+
+    /**
      * Pesanan menunggu pembayaran menjadi dibatalkan: pembayaran menunggu menjadi gagal, unit dilepas (status
      * dibatalkan tidak dihitung), log dari Sistem. Dipakai scheduler, webhook expire, dan jalur gateway gagal.
      * Mengembalikan false bila pesanan sudah bukan menunggu_pembayaran (idempoten).

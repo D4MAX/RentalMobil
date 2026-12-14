@@ -50,7 +50,8 @@ class AdminPemesananBacaTest extends TestCase
         $this->assertSame([$c->id_pemesanan, $b->id_pemesanan, $a->id_pemesanan], $semua->json('data.*.id'));
         $semua->assertJsonPath('meta', ['page' => 1, 'per_page' => 10, 'total' => 3])
             ->assertJsonStructure(['data' => [['id', 'nomor', 'tgl_pesan', 'pelanggan' => ['nama'], 'tipe' => ['id', 'nama'], 'plat_nomor', 'tgl_mulai', 'status']]]);
-        $this->assertArrayNotHasKey('aksi', $semua->json('data.0'));
+        // Daftar hanya memuat empat kunci aksi tanggal, bukan tombol lain
+        $this->assertSame(['bisa_serahkan', 'bisa_selesaikan', 'serah_paling_cepat', 'selesai_paling_cepat'], array_keys($semua->json('data.0.aksi')));
         $this->assertSame($t->kendaraan()->first()->plat_nomor, $semua->json('data.1.plat_nomor'));
         $this->assertNull($semua->json('data.2.plat_nomor'));
 
@@ -97,13 +98,63 @@ class AdminPemesananBacaTest extends TestCase
 
         // Spek: tidak ada tombol pembatalan oleh admin
         $this->assertSame(
-            ['bisa_serahkan', 'bisa_selesaikan', 'bisa_setujui', 'bisa_tolak', 'bisa_refund_selesai', 'bisa_tandai_lunas', 'bisa_kembalikan_jaminan'],
+            ['bisa_serahkan', 'bisa_selesaikan', 'bisa_setujui', 'bisa_tolak', 'bisa_refund_selesai', 'bisa_tandai_lunas', 'bisa_kembalikan_jaminan', 'serah_paling_cepat', 'selesai_paling_cepat'],
             array_keys($r->json('data.aksi'))
         );
         $this->assertArrayNotHasKey('bisa_batalkan', $r->json('data.aksi'));
         $this->assertArrayNotHasKey('bisa_kirim_pengingat', $r->json('data.aksi'), 'V22 tidak punya pengingat');
 
         $this->sebagai($token, 'GET', self::API.'/9999')->assertNotFound()->assertJsonPath('code', 'TIDAK_DITEMUKAN');
+    }
+
+    public function test_batas_tanggal_menonaktifkan_tombol_serah_dan_selesai_dengan_tanggal_paling_cepat(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-14 10:00:00', 'Asia/Jakarta'));
+        config(['rental.batasi_tanggal' => true]);
+        [, $token] = $this->buatAdmin();
+        [$budi] = $this->buatPelanggan();
+        $t = $this->buatTipe(5);
+        $aksi = fn ($p) => $this->sebagai($token, 'GET', self::API.'/'.$p->id_pemesanan)->json('data.aksi');
+
+        // Serah terima: sebelum tgl_mulai false, pada tgl_mulai true
+        $a = $aksi($this->buatPesanan($budi, $t, ['status' => 'dikonfirmasi', 'tgl_mulai' => '2026-12-15']));
+        $this->assertFalse($a['bisa_serahkan']);
+        $this->assertSame('2026-12-15', $a['serah_paling_cepat']);
+        $this->assertNull($a['selesai_paling_cepat']);
+        $a = $aksi($this->buatPesanan($budi, $t, ['status' => 'dikonfirmasi', 'tgl_mulai' => '2026-12-14']));
+        $this->assertTrue($a['bisa_serahkan']);
+        $this->assertSame('2026-12-14', $a['serah_paling_cepat']);
+
+        // Selesai: memakai tgl_kembali hasil perpanjangan (semula 14 Des, sesudah +4 hari menjadi 18 Des)
+        $p = $this->buatPesananBerjalan($budi, $t, ['tgl_mulai' => '2026-12-12', 'durasi' => 3]);
+        $a = $aksi($p);
+        $this->assertTrue($a['bisa_selesaikan']);
+        $p->update(['tgl_kembali' => '2026-12-18', 'durasi' => 7]); // hasil perpanjangan lunas
+        $a = $aksi($p);
+        $this->assertFalse($a['bisa_selesaikan']);
+        $this->assertSame('2026-12-18', $a['selesai_paling_cepat']);
+        $this->assertNull($a['serah_paling_cepat']);
+
+        // Tanggal Jakarta, bukan UTC: 15 Des 02:00 WIB masih 14 Des UTC
+        \Illuminate\Support\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-18 00:30:00', 'Asia/Jakarta'));
+        $this->assertTrue($aksi($p)['bisa_selesaikan']);
+
+        // Daftar memakai aturan yang sama, termasuk tgl_kembali hasil perpanjangan
+        $daftar = collect($this->sebagai($token, 'GET', self::API)->json('data'))->keyBy('id');
+        $this->assertSame($aksi($p)['bisa_selesaikan'], $daftar[$p->id_pemesanan]['aksi']['bisa_selesaikan']);
+        $this->assertSame('2026-12-18', $daftar[$p->id_pemesanan]['aksi']['selesai_paling_cepat']);
+        foreach ($daftar as $baris) {
+            $detail = $aksi(\App\Models\Pemesanan::find($baris['id']));
+            $this->assertSame($detail['bisa_serahkan'], $baris['aksi']['bisa_serahkan']);
+            $this->assertSame($detail['serah_paling_cepat'], $baris['aksi']['serah_paling_cepat']);
+        }
+
+        // Pembatasan mati: tombol aktif, tanpa tanggal
+        config(['rental.batasi_tanggal' => false]);
+        \Illuminate\Support\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-14 10:00:00', 'Asia/Jakarta'));
+        $a = $aksi($p);
+        $this->assertTrue($a['bisa_selesaikan']);
+        $this->assertNull($a['selesai_paling_cepat']);
     }
 
     public function test_aksi_menurut_status(): void

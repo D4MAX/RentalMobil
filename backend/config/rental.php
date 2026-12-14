@@ -27,6 +27,8 @@ return [
     'maks_hari_ke_depan' => 30,
     'maks_durasi' => 30,
     'batas_bayar_menit' => 60,
+    // Perpanjang sewa: maksimal hari tambahan per permintaan (RENTAL_MAKS_PERPANJANG_HARI)
+    'maks_perpanjang_hari' => max(1, (int) env('RENTAL_MAKS_PERPANJANG_HARI', 7)),
 
     // Serah terima hanya pada atau setelah tgl_mulai, penyelesaian hanya pada atau setelah tgl_kembali. Matikan (RENTAL_BATASI_TANGGAL=false) untuk demo dan uji manual.
     'batasi_tanggal' => filter_var(env('RENTAL_BATASI_TANGGAL', true), FILTER_VALIDATE_BOOLEAN),
