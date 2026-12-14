@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Trash } from "@phosphor-icons/react";
+import { Car, Trash } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
-import { rupiah } from "@/lib/format";
+import { namaTipe, rupiah } from "@/lib/format";
 import { fotoKartu } from "@/lib/fotoMobil";
 import { useMuat } from "@/lib/useMuat";
 import { useKonfirmasi } from "@/components/admin/Konfirmasi";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 export const STATUS_UNIT = {
   tersedia: "Tersedia",
@@ -42,17 +44,18 @@ export default function DaftarMobil() {
     onGagal: (err) => setInfo({ teks: err.message, jenis: "galat" }),
   });
 
-  if (awal) return <p className="memuat">Memuat data mobil...</p>;
+  if (awal) return <Rangka label="Memuat data mobil" baris={5} />;
   if (galat) return <div className="alert galat">{galat.message}</div>;
-  const { tipe } = data;
+  // nama dulu, lalu tahun lama ke baru, supaya tipe bernama sama berdekatan
+  const tipe = [...data.tipe].sort((a, b) => a.nama.localeCompare(b.nama, "id") || (a.tahun ?? 0) - (b.tahun ?? 0));
 
   function hapusTipe(t) {
     buka({
       judul: "Hapus tipe?",
-      teks: `Tipe ${t.nama} dipindahkan ke tempat sampah dan tidak tampil di katalog. Tipe yang masih punya unit tidak bisa dihapus.`,
+      teks: `Tipe ${namaTipe(t)} dipindahkan ke tempat sampah dan tidak tampil di katalog. Tipe yang masih punya unit tidak bisa dihapus.`,
       label: "Ya, hapus",
       bahaya: true,
-      ok: `Tipe ${t.nama} dihapus.`,
+      ok: `Tipe ${namaTipe(t)} dihapus.`,
       jalan: () => api.del(`/admin/tipe/${t.id}`),
     });
   }
@@ -78,13 +81,14 @@ export default function DaftarMobil() {
           Tarif per hari. Unit mobil dikelola di dalam tipenya: klik jumlah unit atau Ubah. Tipe yang masih punya unit
           atau pemesanan tidak bisa dihapus.
         </p>
-        <div className="tabel-bungkus">
+        <div className="tabel-bungkus tabel-tumbuh">
           <table className="tabel">
             <thead>
               <tr>
                 <th></th>
                 <th>Tipe</th>
                 <th>Merk</th>
+                <th>Tahun</th>
                 <th>Kursi</th>
                 <th>BBM</th>
                 <th className="angka">Dengan sopir</th>
@@ -97,8 +101,13 @@ export default function DaftarMobil() {
             <tbody>
               {!tipe.length && (
                 <tr>
-                  <td colSpan={10} className="memuat">
-                    Belum ada tipe. Klik Tambah tipe.
+                  <td colSpan={11}>
+                    <Kosong
+                      Ikon={Car}
+                      teks="Belum ada tipe mobil."
+                      href="/admin/kelola-mobil/tipe/baru"
+                      aksi="Tambah tipe"
+                    />
                   </td>
                 </tr>
               )}
@@ -117,6 +126,7 @@ export default function DaftarMobil() {
                   </td>
                   <td className="tebal">{t.nama}</td>
                   <td>{t.merk}</td>
+                  <td>{t.tahun ?? "-"}</td>
                   <td>{t.kursi}</td>
                   <td>{BAHAN_BAKAR[t.bahan_bakar] || t.bahan_bakar}</td>
                   <td className="angka">{harga(t.harga_sopir_per_hari)}</td>
