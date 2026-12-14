@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Armchair, Car, GasPump, Gear, Star } from "@phosphor-icons/react/dist/ssr";
+import { Armchair, Car, GasPump, Gear, Star } from "@/components/ui/ikon";
 import { rupiah } from "@/lib/format";
 import { fotoKartu } from "@/lib/fotoMobil";
 
