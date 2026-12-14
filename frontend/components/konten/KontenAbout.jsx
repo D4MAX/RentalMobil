@@ -10,7 +10,7 @@ export default function KontenAbout({ base = "" }) {
           <span>GANTENGNYAJATIMGROUP</span>
         </h1>
       </section>
-      <main className="wrap">
+      <main className="publik wrap">
         <div className="kotak">
           <p>
             PT GantengnyaJatim Group adalah perusahaan yang bergerak di bidang jasa transportasi, travel pariwisata,
@@ -58,17 +58,60 @@ export default function KontenAbout({ base = "" }) {
         <h2 className="jarak">Our Partner</h2>
         <div className="partner">
           <div className="partner-jalur">
-            <img src="/img/partner/5758.webp" alt="Logo mitra" width="192" height="160" fetchPriority="low" />
-            <img src="/img/partner/aftur.webp" alt="Logo mitra" width="160" height="160" fetchPriority="low" />
-            <img src="/img/partner/atria-malang.webp" alt="Logo mitra" width="357" height="160" fetchPriority="low" />
-            <img src="/img/partner/images.webp" alt="Logo mitra" width="395" height="160" fetchPriority="low" />
-            <img src="/img/partner/jambuluwak.webp" alt="Logo mitra" width="240" height="160" fetchPriority="low" />
-            <img src="/img/partner/logo-jtp-grup.webp" alt="Logo mitra" width="239" height="160" fetchPriority="low" />
+            <img
+              src="/img/partner/5758.webp"
+              alt="Logo mitra"
+              width="192"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/aftur.webp"
+              alt="Logo mitra"
+              width="160"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/atria-malang.webp"
+              alt="Logo mitra"
+              width="357"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/images.webp"
+              alt="Logo mitra"
+              width="395"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/jambuluwak.webp"
+              alt="Logo mitra"
+              width="240"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/logo-jtp-grup.webp"
+              alt="Logo mitra"
+              width="239"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
             <img
               src="/img/partner/logo-juragan-99-01.webp"
               alt="Logo mitra"
               width="282"
               height="160"
+              loading="lazy"
               fetchPriority="low"
             />
             <img
@@ -76,34 +119,113 @@ export default function KontenAbout({ base = "" }) {
               alt="Logo mitra"
               width="417"
               height="160"
+              loading="lazy"
               fetchPriority="low"
             />
-            <img src="/img/partner/mhs-trans.webp" alt="Logo mitra" width="245" height="160" fetchPriority="low" />
-            <img src="/img/partner/mobil-dolan.webp" alt="Logo mitra" width="317" height="160" fetchPriority="low" />
-            <img src="/img/partner/nelongso2.webp" alt="Logo mitra" width="449" height="160" fetchPriority="low" />
-            <img src="/img/partner/qof.webp" alt="Logo mitra" width="203" height="160" fetchPriority="low" />
-            <img src="/img/partner/savana.webp" alt="Logo mitra" width="285" height="160" fetchPriority="low" />
-            <img src="/img/partner/toko.webp" alt="Logo mitra" width="400" height="140" fetchPriority="low" />
-            <img src="/img/partner/5758.webp" alt="" width="192" height="160" fetchPriority="low" />
-            <img src="/img/partner/aftur.webp" alt="" width="160" height="160" fetchPriority="low" />
-            <img src="/img/partner/atria-malang.webp" alt="" width="357" height="160" fetchPriority="low" />
-            <img src="/img/partner/images.webp" alt="" width="395" height="160" fetchPriority="low" />
-            <img src="/img/partner/jambuluwak.webp" alt="" width="240" height="160" fetchPriority="low" />
-            <img src="/img/partner/logo-jtp-grup.webp" alt="" width="239" height="160" fetchPriority="low" />
-            <img src="/img/partner/logo-juragan-99-01.webp" alt="" width="282" height="160" fetchPriority="low" />
+            <img
+              src="/img/partner/mhs-trans.webp"
+              alt="Logo mitra"
+              width="245"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/mobil-dolan.webp"
+              alt="Logo mitra"
+              width="317"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/nelongso2.webp"
+              alt="Logo mitra"
+              width="449"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/qof.webp"
+              alt="Logo mitra"
+              width="203"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/savana.webp"
+              alt="Logo mitra"
+              width="285"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/toko.webp"
+              alt="Logo mitra"
+              width="400"
+              height="140"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img src="/img/partner/5758.webp" alt="" width="192" height="160" loading="lazy" fetchPriority="low" />
+            <img src="/img/partner/aftur.webp" alt="" width="160" height="160" loading="lazy" fetchPriority="low" />
+            <img
+              src="/img/partner/atria-malang.webp"
+              alt=""
+              width="357"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img src="/img/partner/images.webp" alt="" width="395" height="160" loading="lazy" fetchPriority="low" />
+            <img
+              src="/img/partner/jambuluwak.webp"
+              alt=""
+              width="240"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/logo-jtp-grup.webp"
+              alt=""
+              width="239"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img
+              src="/img/partner/logo-juragan-99-01.webp"
+              alt=""
+              width="282"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
             <img
               src="/img/partner/logo-krisna-oleh-oleh-khas-bali.webp"
               alt=""
               width="417"
               height="160"
+              loading="lazy"
               fetchPriority="low"
             />
-            <img src="/img/partner/mhs-trans.webp" alt="" width="245" height="160" fetchPriority="low" />
-            <img src="/img/partner/mobil-dolan.webp" alt="" width="317" height="160" fetchPriority="low" />
-            <img src="/img/partner/nelongso2.webp" alt="" width="449" height="160" fetchPriority="low" />
-            <img src="/img/partner/qof.webp" alt="" width="203" height="160" fetchPriority="low" />
-            <img src="/img/partner/savana.webp" alt="" width="285" height="160" fetchPriority="low" />
-            <img src="/img/partner/toko.webp" alt="" width="400" height="140" fetchPriority="low" />
+            <img src="/img/partner/mhs-trans.webp" alt="" width="245" height="160" loading="lazy" fetchPriority="low" />
+            <img
+              src="/img/partner/mobil-dolan.webp"
+              alt=""
+              width="317"
+              height="160"
+              loading="lazy"
+              fetchPriority="low"
+            />
+            <img src="/img/partner/nelongso2.webp" alt="" width="449" height="160" loading="lazy" fetchPriority="low" />
+            <img src="/img/partner/qof.webp" alt="" width="203" height="160" loading="lazy" fetchPriority="low" />
+            <img src="/img/partner/savana.webp" alt="" width="285" height="160" loading="lazy" fetchPriority="low" />
+            <img src="/img/partner/toko.webp" alt="" width="400" height="140" loading="lazy" fetchPriority="low" />
           </div>
         </div>
         <h2 className="jarak">Management</h2>
