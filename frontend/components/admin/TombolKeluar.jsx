@@ -1,6 +1,6 @@
 "use client";
 
-import { SignOut } from "@phosphor-icons/react";
+import { SignOut } from "@/components/ui/ikon";
 import { useSesi } from "@/components/sesi/SesiProvider";
 
 // Tombol Keluar admin: memanggil POST /auth/logout lalu kembali ke halaman login.
