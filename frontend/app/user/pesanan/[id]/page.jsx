@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import Halaman from "@/components/Halaman";
 import DetailPesanan from "@/components/pesanan/DetailPesanan";
+import Rangka from "@/components/ui/Rangka";
 
 import PreloadHero from "@/components/PreloadHero";
 export const metadata = { title: "Detail Pesanan" };
@@ -21,7 +22,7 @@ export default function HalamanDetailPesanan() {
             ← Riwayat Pemesanan
           </Link>
         </p>
-        <Suspense fallback={<p className="memuat">Memuat pesanan...</p>}>
+        <Suspense fallback={<Rangka label="Memuat pesanan" baris={5} polos />}>
           <DetailPesanan />
         </Suspense>
       </main>
