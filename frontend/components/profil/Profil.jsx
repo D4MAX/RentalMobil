@@ -11,6 +11,7 @@ import Modal from "@/components/Modal";
 import FieldDomisili from "@/components/akun/FieldDomisili";
 import FieldSandi from "@/components/akun/FieldSandi";
 import InputSandi from "@/components/akun/InputSandi";
+import Rangka from "@/components/ui/Rangka";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 
 const MALANG_RAYA = ["kota malang", "kabupaten malang", "kota batu"];
@@ -18,7 +19,7 @@ const MALANG_RAYA = ["kota malang", "kabupaten malang", "kota batu"];
 // Profil pelanggan: GET/POST /profil (multipart, foto opsional) dan PUT /profil/password.
 export default function Profil() {
   const { data, galat, awal } = useMuat(async () => (await api.get("/profil")).data, []);
-  if (awal) return <p className="memuat">Memuat profil...</p>;
+  if (awal) return <Rangka label="Memuat profil" baris={5} polos />;
   if (galat) return <div className="alert galat">{galat.message}</div>;
   return (
     <>
@@ -73,13 +74,13 @@ function FormProfil({ awal }) {
   }
 
   return (
-    <div className="kotak">
+    <div className="kotak muncul">
       {ok && (
         <div className="alert sukses" role="status">
           Profil berhasil disimpan.
         </div>
       )}
-      <form id="form-profil" ref={formRef} onSubmit={simpan} key={versi}>
+      <form id="form-profil" className="form-umum" ref={formRef} onSubmit={simpan} key={versi}>
         <AlertGalat galat={galat} />
         <div className="baris" style={{ marginBottom: "16px" }}>
           {foto ? (
@@ -208,7 +209,7 @@ function FormSandi() {
           Kata sandi berhasil diganti.
         </div>
       )}
-      <form onSubmit={onSubmit}>
+      <form className="form-umum" onSubmit={onSubmit}>
         <AlertGalat galat={galat} />
         <div className="field">
           <label htmlFor="lama">Kata sandi lama</label>
