@@ -49,7 +49,7 @@ class AdminPemesananBacaTest extends TestCase
         $semua = $this->sebagai($token, 'GET', self::API)->assertOk();
         $this->assertSame([$c->id_pemesanan, $b->id_pemesanan, $a->id_pemesanan], $semua->json('data.*.id'));
         $semua->assertJsonPath('meta', ['page' => 1, 'per_page' => 10, 'total' => 3])
-            ->assertJsonStructure(['data' => [['id', 'nomor', 'tgl_pesan', 'pelanggan' => ['nama'], 'tipe' => ['id', 'nama'], 'plat_nomor', 'tgl_mulai', 'status']]]);
+            ->assertJsonStructure(['data' => [['id', 'nomor', 'tgl_pesan', 'pelanggan' => ['nama'], 'tipe' => ['id', 'nama', 'tahun'], 'plat_nomor', 'tgl_mulai', 'status']]]);
         // Daftar hanya memuat empat kunci aksi tanggal, bukan tombol lain
         $this->assertSame(['bisa_serahkan', 'bisa_selesaikan', 'serah_paling_cepat', 'selesai_paling_cepat'], array_keys($semua->json('data.0.aksi')));
         $this->assertSame($t->kendaraan()->first()->plat_nomor, $semua->json('data.1.plat_nomor'));

@@ -735,6 +735,7 @@ paths:
                     tipe:
                       id: 1
                       nama: Brio
+                      tahun: 2022
                     tgl_mulai: "2026-12-10"
                     durasi: 3
                     total_biaya: 900000
@@ -777,6 +778,7 @@ paths:
                   tipe:
                     id: 1
                     nama: Brio
+                    tahun: 2022
                   jenis_sewa: lepas_kunci
                   transmisi: manual
                   tgl_mulai: "2026-12-10"
@@ -1231,7 +1233,9 @@ paths:
                     pelanggan:
                       nama: Budi Santoso
                     tipe:
+                      id: 1
                       nama: Brio
+                      tahun: 2022
                     plat_nomor: null
                     tgl_mulai: "2026-12-10"
                     status: dikonfirmasi
@@ -1280,6 +1284,7 @@ paths:
                   tipe:
                     id: 1
                     nama: Brio
+                    tahun: 2022
                   jenis_sewa: lepas_kunci
                   transmisi: manual
                   tgl_mulai: "2026-12-10"
@@ -2330,7 +2335,7 @@ paths:
                     total_ditanggung_perusahaan: 1100000
                   sedang_servis:
                     - id: 3
-                      unit: Brio N 4321 XY
+                      unit: Brio 2022 N 4321 XY
                       tgl_perawatan: "2026-10-16"
                       jenis_servis: Perbaikan lecet / body
                       asal_pesanan: PSN-1031
@@ -2394,7 +2399,7 @@ paths:
                   - id_kendaraan: 3
                     plat_nomor: N 1234 AB
                     tipe_id: 1
-                    tipe_nama: Avanza
+                    tipe_nama: Avanza 2022
                     km_terakhir: 45800
                     servis_terakhir: "2026-10-05"
                     km_sejak_servis: 1200
@@ -2408,7 +2413,7 @@ paths:
                   - id_kendaraan: 4
                     plat_nomor: N 4321 XY
                     tipe_id: 2
-                    tipe_nama: Brio
+                    tipe_nama: Brio 2022
                     km_terakhir: 6500
                     servis_terakhir: null
                     km_sejak_servis: 4500
@@ -2602,7 +2607,7 @@ paths:
                     - tgl_mulai: "2026-11-08"
                       nomor: PSN-1038
                       pelanggan: Budi Santoso
-                      unit: Innova N 7788 IJ
+                      unit: Innova 2022 N 7788 IJ
                       status: selesai
                       sewa: 1800000
                       tagihan_tambahan: 180000

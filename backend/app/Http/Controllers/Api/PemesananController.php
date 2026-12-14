@@ -42,7 +42,7 @@ class PemesananController extends Controller
         $hasil = Pemesanan::query()
             ->where('id_pelanggan', $request->user()->pelanggan->id_pelanggan)
             ->when($d['tab'] ?? null, fn ($q, $tab) => $q->whereIn('status', self::TAB[$tab]))
-            ->with(['tipe:id_tipe,nama', 'review:id_review,id_pemesanan', 'pembayaran'])
+            ->with(['tipe:id_tipe,nama,tahun', 'review:id_review,id_pemesanan', 'pembayaran'])
             ->orderByDesc('id_pemesanan')
             ->paginate($d['per_page'] ?? 10, ['*'], 'page', $d['page'] ?? 1);
 
@@ -56,7 +56,7 @@ class PemesananController extends Controller
     {
         $pemesanan = Pemesanan::query()
             ->where('id_pelanggan', $request->user()->pelanggan->id_pelanggan) // milik sendiri; selain itu 404
-            ->with(['tipe:id_tipe,nama', 'review:id_review,id_pemesanan', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
+            ->with(['tipe:id_tipe,nama,tahun', 'review:id_review,id_pemesanan', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
             ->findOrFail($id);
 
         return response()->json(['data' => PemesananUserResource::detail($pemesanan)->resolve()]);

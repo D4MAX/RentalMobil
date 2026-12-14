@@ -13,6 +13,12 @@ class TipeKendaraan extends Model
     protected $primaryKey = 'id_tipe';
     protected $guarded = [];
 
+    /** "Nama Tahun" (mis. Avanza 2019): pembeda tipe bernama sama di laporan, dashboard, dan servis. */
+    public function namaTahun(): string
+    {
+        return "{$this->nama} {$this->tahun}";
+    }
+
     public function foto()
     {
         return $this->hasMany(TipeFoto::class, 'id_tipe', 'id_tipe')->orderBy('urutan');

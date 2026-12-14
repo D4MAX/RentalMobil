@@ -102,13 +102,14 @@ class MidtransOrderIdTest extends TestCase
         $html = app(\App\Services\DokumenPdfService::class)->notaHtml($p->fresh());
         $this->assertStringContainsString($p->nomor.'-1', $html);
         $this->assertStringNotContainsString('t7vjyb', $html);
+        $this->assertStringContainsString('Brio 2022', $html); // nota menulis "Nama Tahun"
 
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson("/api/v1/pemesanan/{$p->id_pemesanan}")
             ->assertJsonPath('data.pembayaran.kode_pembayaran', $p->nomor.'-1')->assertJsonMissingPath('data.pembayaran.order_id');
 
         $this->app['auth']->forgetGuards();
-        $r = $this->withToken($tokenAdmin)->getJson("/api/v1/admin/pemesanan/{$p->id_pemesanan}")->assertOk();
+        $r = $this->withToken($tokenAdmin)->getJson("/api/v1/admin/pemesanan/{$p->id_pemesanan}")->assertOk()->assertJsonPath('data.tipe.tahun', 2022);
         $this->assertSame($p->nomor.'-1-t7vjyb', $r->json('data.riwayat_pembayaran.0.order_id'));
         $this->assertSame($p->nomor.'-1', $r->json('data.riwayat_pembayaran.0.kode_pembayaran'));
     }

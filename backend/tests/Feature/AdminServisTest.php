@@ -369,11 +369,11 @@ class AdminServisTest extends TestCase
         $u = $this->unit();
         $tipe = $u->tipe;
         $r = collect($this->panggil('GET', self::API.'/status-unit')->assertOk()->json('data'))->firstWhere('id_kendaraan', $u->id_kendaraan);
-        $this->assertSame([$tipe->id_tipe, $tipe->nama], [$r['tipe_id'], $r['tipe_nama']]);
+        $this->assertSame([$tipe->id_tipe, "{$tipe->nama} 2022"], [$r['tipe_id'], $r['tipe_nama']]);
 
         $this->servisSelesai($u, 45000, now()->addMonths(5)->toDateString());
         $s = $this->panggil('GET', self::API)->assertOk()->json('data.riwayat.0');
-        $this->assertSame([$tipe->id_tipe, $tipe->nama], [$s['tipe_id'], $s['tipe_nama']]);
+        $this->assertSame([$tipe->id_tipe, "{$tipe->nama} 2022"], [$s['tipe_id'], $s['tipe_nama']]);
     }
 
     public function test_ubah_interval_menghitung_ulang_km_berikutnya_servis_terakhir(): void
@@ -548,7 +548,7 @@ class AdminServisTest extends TestCase
         // Total ditanggung = jumlah nilai per servis (0 + 300000), bukan 1250000 - 1000000 = 250000
         $r->assertJsonPath('data.ringkasan', ['unit_dalam_servis' => 1, 'unit_tersedia' => 2, 'total_biaya_bengkel' => 1250000, 'total_ditagih' => 1000000, 'total_ditanggung_perusahaan' => 300000]);
         $this->assertSame([null], array_column($r->json('data.sedang_servis'), 'biaya_ditanggung_perusahaan'), 'Belum selesai: null');
-        $this->assertSame([[$berlangsung->id_perawatan, "Brio {$unit[0]->plat_nomor}", $asal->nomor]],
+        $this->assertSame([[$berlangsung->id_perawatan, "Brio 2022 {$unit[0]->plat_nomor}", $asal->nomor]],
             collect($r->json('data.sedang_servis'))->map(fn ($s) => [$s['id'], $s['unit'], $s['asal_pesanan']])->all());
         $riwayat = collect($r->json('data.riwayat'))->keyBy('id');
         $this->assertSame(['selesai', 0, ['Rem'], null], [$riwayat[$selesai->id_perawatan]['status'], $riwayat[$selesai->id_perawatan]['biaya_ditanggung_perusahaan'], $riwayat[$selesai->id_perawatan]['komponen'], $riwayat[$selesai->id_perawatan]['asal_pesanan']]);

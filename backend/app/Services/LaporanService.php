@@ -41,7 +41,7 @@ class LaporanService
         [$dari, $sampai] = $this->rentang($periode);
 
         $baris = Pemesanan::query()
-            ->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama', 'kendaraan:id_kendaraan,plat_nomor'])
+            ->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama,tahun', 'kendaraan:id_kendaraan,plat_nomor'])
             ->withSum(['pembayaran as tagihan_tambahan' => fn ($q) => $q->where('jenis', 'tambahan')->where('status', 'lunas')], 'jumlah')
             ->whereBetween('tgl_mulai', [$dari->toDateString(), $sampai->toDateString()])
             ->when($status, fn ($q) => $q->where('status', $status))
@@ -49,7 +49,7 @@ class LaporanService
             ->get()
             ->map(fn ($p) => [
                 'tgl_mulai' => $p->tgl_mulai->toDateString(), 'nomor' => $p->nomor, 'pelanggan' => $p->pelanggan->nama,
-                'unit' => trim($p->tipe->nama.' '.($p->kendaraan?->plat_nomor ?? '')), 'status' => $p->status,
+                'unit' => trim($p->tipe->namaTahun().' '.($p->kendaraan?->plat_nomor ?? '')), 'status' => $p->status,
                 'sewa' => (int) $p->total_biaya, 'tagihan_tambahan' => (int) ($p->tagihan_tambahan ?? 0),
             ]);
 

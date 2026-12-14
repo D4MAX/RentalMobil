@@ -90,13 +90,13 @@ class DashboardController extends Controller
     {
         $hariIni = now()->toDateString();
 
-        return Pemesanan::query()->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama'])
+        return Pemesanan::query()->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama,tahun'])
             ->where('status', 'dikonfirmasi')->whereBetween('tgl_mulai', [$hariIni, now()->addDay()->toDateString()])
             ->orderBy('tgl_mulai')->orderBy('jam_serah')->get()
             ->map(function ($p) use ($hariIni) {
                 $kapan = $p->tgl_mulai->toDateString() === $hariIni ? 'hari ini' : 'besok';
 
-                return $this->tugas($p, 'serahkan_unit', "Serahkan {$p->tipe->nama} ({$p->nomor}) ke {$p->pelanggan->nama} {$kapan} jam ".substr((string) $p->jam_serah, 0, 5));
+                return $this->tugas($p, 'serahkan_unit', "Serahkan {$p->tipe->namaTahun()} ({$p->nomor}) ke {$p->pelanggan->nama} {$kapan} jam ".substr((string) $p->jam_serah, 0, 5));
             })->all();
     }
 

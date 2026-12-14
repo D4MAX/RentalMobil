@@ -27,7 +27,7 @@ class PemesananUserResource extends JsonResource
             'id' => $this->id_pemesanan,
             'nomor' => $this->nomor,
             'status' => $this->status,
-            'tipe' => ['id' => $this->tipe->id_tipe, 'nama' => $this->tipe->nama],
+            'tipe' => ['id' => $this->tipe->id_tipe, 'nama' => $this->tipe->nama, 'tahun' => $this->tipe->tahun],
             'tgl_mulai' => $this->tgl_mulai->toDateString(),
             'durasi' => $this->durasi,
             'total_biaya' => $this->total_biaya,

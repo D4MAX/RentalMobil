@@ -31,7 +31,7 @@ class DokumenPdfService
 
         return view('pdf.nota', [
             'nomor' => $p->nomor, 'tglPesan' => $p->tgl_pesan->toDateString(), 'statusPesanan' => str_replace('_', ' ', $p->status),
-            'pelanggan' => $p->pelanggan->nama, 'tipe' => $p->tipe->nama.($p->kendaraan ? ' ('.$p->kendaraan->plat_nomor.')' : ''),
+            'pelanggan' => $p->pelanggan->nama, 'tipe' => $p->tipe->nama.' '.$p->tipe->tahun.($p->kendaraan ? ' ('.$p->kendaraan->plat_nomor.')' : ''),
             'jenisSewa' => self::JENIS[$p->jenis_sewa] ?? $p->jenis_sewa,
             'tglMulai' => $p->tgl_mulai->toDateString(), 'tglKembali' => $p->tgl_kembali->toDateString(), 'durasi' => $p->durasi,
             'jamSerah' => substr((string) $p->jam_serah, 0, 5), 'lokasi' => $lokasi,

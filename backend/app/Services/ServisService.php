@@ -155,7 +155,7 @@ class ServisService
     /** GET /admin/servis: ringkasan, servis sedang berlangsung, dan riwayat (selesai dan dibatalkan). */
     public function ringkasan(): array
     {
-        $dengan = ['kendaraan.tipe:id_tipe,nama', 'detail', 'pemesananAsal:id_pemesanan'];
+        $dengan = ['kendaraan.tipe:id_tipe,nama,tahun', 'detail', 'pemesananAsal:id_pemesanan'];
         $selesai = Perawatan::query()->where('status', 'selesai');
 
         return [
@@ -180,8 +180,8 @@ class ServisService
         $unit = $s->kendaraan;
         $dasar = [
             'id' => $s->id_perawatan, 'id_kendaraan' => $s->id_kendaraan, 'plat_nomor' => $unit->plat_nomor,
-            'tipe_id' => $unit->id_tipe, 'tipe_nama' => $unit->tipe->nama,
-            'unit' => trim("{$unit->tipe->nama} {$unit->plat_nomor}"), 'tgl_perawatan' => $s->tgl_perawatan->toDateString(),
+            'tipe_id' => $unit->id_tipe, 'tipe_nama' => $unit->tipe->namaTahun(),
+            'unit' => trim("{$unit->tipe->namaTahun()} {$unit->plat_nomor}"), 'tgl_perawatan' => $s->tgl_perawatan->toDateString(),
             'jenis_servis' => $s->jenis_servis, 'tingkat_servis' => $s->tingkat_servis, 'bengkel' => $s->bengkel,
             'catatan' => $s->catatan,
             'asal_pesanan' => $s->pemesananAsal?->nomor, // servis dari pengembalian memuat nomor pesanan asalnya
@@ -210,8 +210,8 @@ class ServisService
         $terakhir = Perawatan::query()->where('status', 'selesai')->orderBy('id_perawatan')->get()->keyBy('id_kendaraan');
         $hariIni = now()->startOfDay();
 
-        return Kendaraan::query()->with('tipe:id_tipe,nama')->when($idKendaraan, fn ($q) => $q->where('id_kendaraan', $idKendaraan))->orderBy('plat_nomor')->get()->map(function ($u) use ($terakhir, $hariIni) {
-            $dasar = ['id_kendaraan' => $u->id_kendaraan, 'plat_nomor' => $u->plat_nomor, 'tipe_id' => $u->id_tipe, 'tipe_nama' => $u->tipe->nama, 'unit' => trim("{$u->tipe->nama} {$u->plat_nomor}"),
+        return Kendaraan::query()->with('tipe:id_tipe,nama,tahun')->when($idKendaraan, fn ($q) => $q->where('id_kendaraan', $idKendaraan))->orderBy('plat_nomor')->get()->map(function ($u) use ($terakhir, $hariIni) {
+            $dasar = ['id_kendaraan' => $u->id_kendaraan, 'plat_nomor' => $u->plat_nomor, 'tipe_id' => $u->id_tipe, 'tipe_nama' => $u->tipe->namaTahun(), 'unit' => trim("{$u->tipe->namaTahun()} {$u->plat_nomor}"),
                 'status_unit' => $u->status, 'sedang_disewa' => $u->sedangDisewa(), 'km_terakhir' => $u->km_terakhir];
             $s = $terakhir->get($u->id_kendaraan);
             $kmAwal = (int) ($u->km_awal ?? $u->km_terakhir);

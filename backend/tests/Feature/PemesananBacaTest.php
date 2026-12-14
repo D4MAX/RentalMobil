@@ -39,7 +39,7 @@ class PemesananBacaTest extends TestCase
         $semua = $this->ambil(self::API, $tokenBudi)->assertOk();
         $this->assertSame([$b4->id_pemesanan, $b3->id_pemesanan, $b2->id_pemesanan, $b1->id_pemesanan], $semua->json('data.*.id'));
         $semua->assertJsonPath('meta', ['page' => 1, 'per_page' => 10, 'total' => 4])
-            ->assertJsonStructure(['data' => [['id', 'nomor', 'status', 'tipe' => ['id', 'nama'], 'tgl_mulai', 'durasi', 'total_biaya', 'aksi_utama']]]);
+            ->assertJsonStructure(['data' => [['id', 'nomor', 'status', 'tipe' => ['id', 'nama', 'tahun'], 'tgl_mulai', 'durasi', 'total_biaya', 'aksi_utama']]]);
 
         $this->assertSame([$b4->id_pemesanan, $b2->id_pemesanan], $this->ambil(self::API.'?tab=berlangsung', $tokenBudi)->json('data.*.id'));
         $this->assertSame([$b3->id_pemesanan, $b1->id_pemesanan], $this->ambil(self::API.'?tab=riwayat', $tokenBudi)->json('data.*.id'));
@@ -78,7 +78,7 @@ class PemesananBacaTest extends TestCase
 
         $r = $this->ambil(self::API.'/'.$p->id_pemesanan, $token)->assertOk()
             ->assertJsonPath('data.nomor', sprintf('PSN-%04d', $p->id_pemesanan))
-            ->assertJsonPath('data.tipe', ['id' => $t->id_tipe, 'nama' => 'Brio'])
+            ->assertJsonPath('data.tipe', ['id' => $t->id_tipe, 'nama' => 'Brio', 'tahun' => 2022])
             ->assertJsonPath('data.jam_serah', '09:00')
             ->assertJsonPath('data.tgl_kembali', $p->tgl_kembali->toDateString())
             ->assertJsonPath('data.pembayaran', ['metode' => 'qris', 'status' => 'lunas', 'kode_pembayaran' => $p->nomor.'-1'])

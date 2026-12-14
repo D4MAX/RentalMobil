@@ -184,6 +184,7 @@ class AdminTagihanJaminanTest extends TestCase
         ], $ringkas);
 
         $ket = array_column($tugas, 'keterangan');
+        $this->assertStringContainsString("Serahkan {$t->namaTahun()} ({$s0->nomor})", $ket[0]); // "Nama Tahun"
         $this->assertStringContainsString('hari ini jam 10:30', $ket[0]);
         $this->assertStringContainsString('besok', $ket[1]);
         $this->assertStringContainsString('terlambat 3 hari', $ket[2]);

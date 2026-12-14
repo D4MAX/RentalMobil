@@ -30,7 +30,7 @@ class PemesananAdminController extends Controller
 
         $q = trim((string) ($d['q'] ?? ''));
         $hasil = Pemesanan::query()
-            ->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
+            ->with(['pelanggan:id_pelanggan,nama', 'tipe:id_tipe,nama,tahun', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
             ->when($d['status'] ?? null, fn ($w, $s) => $w->where('status', $s))
             ->when($q !== '', function ($w) use ($q) {
                 // Nomor ("PSN-0015", "15") atau nama pelanggan
@@ -54,7 +54,7 @@ class PemesananAdminController extends Controller
     public function show(int $id): JsonResponse
     {
         $p = Pemesanan::query()->with([
-            'pelanggan.akun', 'tipe:id_tipe,nama', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran', 'review',
+            'pelanggan.akun', 'tipe:id_tipe,nama,tahun', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran', 'review',
             'serahTerima.kendaraan:id_kendaraan,plat_nomor', 'serahTerima.admin.pelanggan', 'jaminan',
             'pengembalian.kondisi', 'pengembalian.biayaTambahan', 'pengembalian.foto',
         ])->find($id) ?? throw ApiException::tidakDitemukan('Pesanan');

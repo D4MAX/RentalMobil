@@ -19,7 +19,7 @@ class PemesananAdminResource
             'nomor' => $p->nomor,
             'tgl_pesan' => $p->tgl_pesan->toDateString(),
             'pelanggan' => ['nama' => $p->pelanggan->nama],
-            'tipe' => ['id' => $p->tipe->id_tipe, 'nama' => $p->tipe->nama],
+            'tipe' => ['id' => $p->tipe->id_tipe, 'nama' => $p->tipe->nama, 'tahun' => $p->tipe->tahun],
             'plat_nomor' => $p->kendaraan?->plat_nomor,
             'tgl_mulai' => $p->tgl_mulai->toDateString(),
             'status' => $p->status,

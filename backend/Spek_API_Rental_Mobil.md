@@ -186,14 +186,14 @@ Pemeriksaan ketersediaan dan pembuatan pesanan berjalan dalam satu transaksi dat
 
 ### GET `/pemesanan`
 Daftar pesanan milik user. Query: `tab` (`berlangsung` berisi `menunggu_pembayaran`, `dikonfirmasi`, `berjalan`, `pengajuan_pembatalan`; `riwayat` berisi `selesai`, `dibatalkan`), `page`, `per_page`.
-**200:** daftar ringkas (`id`, `nomor`, `status`, `tipe`, `tgl_mulai`, `durasi`, `total_biaya`, `aksi_utama`).
+**200:** daftar ringkas (`id`, `nomor`, `status`, `tipe`, `tgl_mulai`, `durasi`, `total_biaya`, `aksi_utama`). `tipe` = `{id, nama, tahun}`; tahun dipakai membedakan tipe bernama sama (Avanza 2019 vs 2024), sama di detail dan di daftar/detail admin.
 
 ### GET `/pemesanan/{id}`
 **200:** detail milik user. Bentuk khusus user: `plat_nomor` hanya terisi saat status `berjalan` atau setelahnya, tanpa `catatan_admin` dan `log_aktivitas`.
 ```json
 {"data": {
   "id": 15, "nomor": "PSN-0015", "status": "dikonfirmasi",
-  "tipe": {"id": 1, "nama": "Brio"}, "jenis_sewa": "lepas_kunci", "transmisi": "manual",
+  "tipe": {"id": 1, "nama": "Brio", "tahun": 2022}, "jenis_sewa": "lepas_kunci", "transmisi": "manual",
   "tgl_mulai": "2026-11-10", "durasi": 3, "tgl_kembali": "2026-11-12", "jam_serah": "09:00",
   "metode_ambil": "diantar", "lokasi_jemput": "Jl. Veteran No. 5", "tujuan": null, "total_biaya": 900000, "plat_nomor": null,
   "pembayaran": {"metode": "qris", "status": "lunas", "kode_pembayaran": "PSN-0015-1"},
@@ -231,7 +231,7 @@ Hanya status `dikonfirmasi` dan paling lambat H-1 sebelum `tgl_mulai`. Body: `al
 - **409** `LEWAT_BATAS_H1`: "Pesanan tidak bisa dibatalkan". **409** `STATUS_TIDAK_VALID`.
 
 ### GET `/pemesanan/{id}/nota`
-PDF nota (nomor, rincian biaya, status). Hanya untuk status `dikonfirmasi` ke atas. **200** `application/pdf`; **409** jika belum dibayar.
+PDF nota (nomor, rincian biaya, status; mobil ditulis "Nama Tahun", mis. Brio 2022). Hanya untuk status `dikonfirmasi` ke atas. **200** `application/pdf`; **409** jika belum dibayar.
 
 ### POST `/pemesanan/{id}/review`
 Hanya status `selesai`, sekali per pesanan. Body: `rating` (1 sampai 5), `komentar` (opsional, maks 500).
@@ -433,10 +433,10 @@ Body: `tampil_di_katalog` (boolean). **200.** Dicatat di log.
 ## 10. Admin: servis
 
 ### GET `/admin/servis`
-**200:** `ringkasan` (`unit_dalam_servis`, `unit_tersedia`, `total_biaya_bengkel`, `total_ditagih`, `total_ditanggung_perusahaan` = jumlah `biaya_ditanggung_perusahaan` tiap servis selesai). Tiap servis memuat `biaya_ditanggung_perusahaan` (`null` bila belum selesai atau dibatalkan) dan `biaya_bengkel` (`null` bila belum selesai atau dibatalkan; biaya hanya diisi saat servis diselesaikan, tidak ada estimasi dan `estimasi_biaya` yang dikirim diabaikan), `sedang_servis[]`, `riwayat[]`. Servis dari pengembalian memuat `asal_pesanan`. Tiap servis di `sedang_servis[]` dan `riwayat[]` juga memuat `tipe_id` dan `tipe_nama` unitnya.
+**200:** `ringkasan` (`unit_dalam_servis`, `unit_tersedia`, `total_biaya_bengkel`, `total_ditagih`, `total_ditanggung_perusahaan` = jumlah `biaya_ditanggung_perusahaan` tiap servis selesai). Tiap servis memuat `biaya_ditanggung_perusahaan` (`null` bila belum selesai atau dibatalkan) dan `biaya_bengkel` (`null` bila belum selesai atau dibatalkan; biaya hanya diisi saat servis diselesaikan, tidak ada estimasi dan `estimasi_biaya` yang dikirim diabaikan), `sedang_servis[]`, `riwayat[]`. Servis dari pengembalian memuat `asal_pesanan`. Tiap servis di `sedang_servis[]` dan `riwayat[]` juga memuat `tipe_id` dan `tipe_nama` unitnya. `tipe_nama` dan `unit` ("Nama Tahun plat", mis. `Brio 2022 N 4321 XY`) memakai format "Nama Tahun" supaya tipe bernama sama beda tahun terbedakan.
 
 ### GET `/admin/servis/status-unit`
-Pengingat berkala per unit. **200:** daftar `unit` (tiap unit memuat `tipe_id` dan `tipe_nama` untuk mengelompokkan per tipe), `km_terakhir`, `servis_terakhir`, `km_sejak_servis`, `status` (`aman`, `segera`, `perlu_servis`, `sedang_diservis`; unit yang sedang diservis tidak diberi pengingat), `label_status` (teks tampilan, mis. `Sedang diservis`), `sedang_disewa` (boolean, ada pesanan `berjalan` untuk unit itu; hanya informasi, tidak memblokir pemesanan baru), `sisa_km`. Aturan hitung ada di bagian 12.
+Pengingat berkala per unit. **200:** daftar `unit` (tiap unit memuat `tipe_id` dan `tipe_nama` berformat "Nama Tahun", mis. `Avanza 2019`, untuk mengelompokkan per tipe; `unit` = "Nama Tahun plat"), `km_terakhir`, `servis_terakhir`, `km_sejak_servis`, `status` (`aman`, `segera`, `perlu_servis`, `sedang_diservis`; unit yang sedang diservis tidak diberi pengingat), `label_status` (teks tampilan, mis. `Sedang diservis`), `sedang_disewa` (boolean, ada pesanan `berjalan` untuk unit itu; hanya informasi, tidak memblokir pemesanan baru), `sisa_km`. Aturan hitung ada di bagian 12.
 
 ### POST `/admin/servis`
 | Field | Aturan |
@@ -479,7 +479,7 @@ Body: `interval_km` (> 0, bawaan 5000). **200:** status pengingat dihitung ulang
   "pengingat_servis": [{"id_kendaraan": 3, "plat_nomor": "N 1234 AB", "status": "segera"}]
 }}
 ```
-`tugas_admin` berisi pengajuan pembatalan, Serahkan unit (mulai hari ini atau besok), pengembalian jatuh tempo, tagihan belum dibayar, dan jaminan yang siap dikembalikan.
+Nama mobil di keterangan tugas memakai format "Nama Tahun" (mis. "Serahkan Brio 2022 (PSN-0015) ..."). `tugas_admin` berisi pengajuan pembatalan, Serahkan unit (mulai hari ini atau besok), pengembalian jatuh tempo, tagihan belum dibayar, dan jaminan yang siap dikembalikan.
 
 ### GET `/admin/laporan`
 | Query | Aturan |
@@ -492,9 +492,9 @@ Body: `interval_km` (> 0, bawaan 5000). **200:** status pengingat dihitung ulang
 {"data": {"periode": {"dari": "2026-10-23", "sampai": "2026-10-29"},
   "ringkasan": {"total_pendapatan": 3200000, "jumlah_transaksi": 6, "jumlah_dibatalkan": 1,
                 "per_status": {"dikonfirmasi": 2, "berjalan": 1, "selesai": 2, "dibatalkan": 1}},
-  "data": [{"tgl_mulai": "...", "nomor": "...", "pelanggan": "...", "unit": "...", "status": "...", "sewa": 900000, "tagihan_tambahan": 0}]}}
+  "data": [{"tgl_mulai": "...", "nomor": "...", "pelanggan": "...", "unit": "Brio 2022 N 1234 AB", "status": "...", "sewa": 900000, "tagihan_tambahan": 0}]}}
 ```
-`total_pendapatan` hanya menjumlah pesanan berstatus `dikonfirmasi`, `berjalan`, dan `selesai` (biaya sewa + tagihan tambahan). Biaya sewa memakai `total_biaya`, yang baru bertambah saat perpanjangan lunas, sehingga perpanjangan yang masih menunggu, gagal, atau kedaluwarsa tidak dihitung. Jika `data` kosong, tampilan menampilkan "tidak ada data pada periode ini" dan admin memilih periode lain (respons tetap 200).
+`unit` di laporan (dan PDF-nya) berformat "Nama Tahun plat", mis. `Brio 2022 N 1234 AB` (tanpa plat bila belum ada unit: `Brio 2022`). `total_pendapatan` hanya menjumlah pesanan berstatus `dikonfirmasi`, `berjalan`, dan `selesai` (biaya sewa + tagihan tambahan). Biaya sewa memakai `total_biaya`, yang baru bertambah saat perpanjangan lunas, sehingga perpanjangan yang masih menunggu, gagal, atau kedaluwarsa tidak dihitung. Jika `data` kosong, tampilan menampilkan "tidak ada data pada periode ini" dan admin memilih periode lain (respons tetap 200).
 
 ### GET `/admin/laporan/pdf`
 Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total pendapatan). **409** `DATA_KOSONG` jika tidak ada data (tombol PDF dinonaktifkan di tampilan).

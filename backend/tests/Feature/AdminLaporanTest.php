@@ -58,10 +58,10 @@ class AdminLaporanTest extends TestCase
             ->assertJsonPath('data.ringkasan.jumlah_transaksi', 2)->assertJsonPath('data.ringkasan.jumlah_dibatalkan', 0)
             ->assertJsonPath('data.ringkasan.per_status', ['dikonfirmasi' => 1, 'selesai' => 1]);
         $this->assertSame([
-            ['tgl_mulai' => '2026-11-08', 'nomor' => $dalam->nomor, 'pelanggan' => 'Budi', 'unit' => "Innova {$unit->plat_nomor}", 'status' => 'selesai', 'sewa' => 900000, 'tagihan_tambahan' => 180000],
+            ['tgl_mulai' => '2026-11-08', 'nomor' => $dalam->nomor, 'pelanggan' => 'Budi', 'unit' => "Innova 2022 {$unit->plat_nomor}", 'status' => 'selesai', 'sewa' => 900000, 'tagihan_tambahan' => 180000],
         ], [$r->json('data.data.0')]);
         $this->assertSame(0, $r->json('data.data.1.tagihan_tambahan'));
-        $this->assertSame('Innova', $r->json('data.data.1.unit'), 'Belum punya plat: hanya nama tipe');
+        $this->assertSame('Innova 2022', $r->json('data.data.1.unit'), 'Belum punya plat: hanya nama tipe');
     }
 
     public function test_pendapatan_hanya_dari_dikonfirmasi_berjalan_dan_selesai(): void
@@ -174,7 +174,7 @@ class AdminLaporanTest extends TestCase
 
         // Isi: periode, tabel, jumlah transaksi, total pendapatan
         $html = app(DokumenPdfService::class)->laporanHtml(app(LaporanService::class)->susun('7', null), null);
-        foreach (['2026-11-07', '2026-11-13', $p->nomor, 'Budi', 'Innova', 'Rp600.000', 'dibatalkan', 'Jumlah transaksi', 'Total pendapatan'] as $harus) {
+        foreach (['2026-11-07', '2026-11-13', $p->nomor, 'Budi', 'Innova 2022', 'Rp600.000', 'dibatalkan', 'Jumlah transaksi', 'Total pendapatan'] as $harus) {
             $this->assertStringContainsString($harus, $html);
         }
     }
