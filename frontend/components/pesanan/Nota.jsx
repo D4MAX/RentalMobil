@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { api, bukaPdf, unduh } from "@/lib/api";
-import { rupiah, tanggal } from "@/lib/format";
+import { barisSewa, rupiah, tanggal } from "@/lib/format";
 import { METODE, rentang, STATUS_BAYAR } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
@@ -93,6 +93,12 @@ export default function Nota() {
               </dd>
               <dt>Tanggal</dt>
               <dd>{rentang(d.tgl_mulai, d.tgl_kembali)}</dd>
+              {d.perpanjangan?.jumlah_hari > 0 && (
+                <>
+                  <dt>Perpanjangan</dt>
+                  <dd>+{d.perpanjangan.jumlah_hari} hari</dd>
+                </>
+              )}
               <dt>Kembali</dt>
               <dd>{tanggal(d.tgl_kembali, true)}, 23.59</dd>
               {d.plat_nomor && (
@@ -134,12 +140,12 @@ export default function Nota() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                Sewa {rupiah(Math.round(d.total_biaya / d.durasi))} × {d.durasi} hari
-              </td>
-              <td className="angka">{rupiah(d.total_biaya)}</td>
-            </tr>
+            {barisSewa(d).map(([u, n]) => (
+              <tr key={u}>
+                <td>{u}</td>
+                <td className="angka">{rupiah(n)}</td>
+              </tr>
+            ))}
             <tr className="total">
               <td>Total dibayar ({metode})</td>
               <td className="angka">{rupiah(d.total_biaya)}</td>

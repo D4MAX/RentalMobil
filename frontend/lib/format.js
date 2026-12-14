@@ -58,3 +58,15 @@ export function inisial(nama) {
     .join("")
     .toUpperCase();
 }
+
+/**
+ * Baris rincian sewa [uraian, nominal]. total_biaya dan durasi sudah termasuk perpanjangan yang lunas,
+ * jadi tarif harian tetap total/durasi dan sewa awal dipisah dari baris perpanjangan.
+ */
+export function barisSewa(d) {
+  const tarif = rupiah(Math.round(d.total_biaya / d.durasi));
+  const hari = d.perpanjangan?.jumlah_hari || 0;
+  const baris = [[`Sewa ${tarif} × ${d.durasi - hari} hari`, d.total_biaya - (hari ? d.perpanjangan.biaya : 0)]];
+  if (hari) baris.push([`Perpanjangan ${tarif} × ${hari} hari`, d.perpanjangan.biaya]);
+  return baris;
+}

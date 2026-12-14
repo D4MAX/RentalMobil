@@ -11,6 +11,8 @@ import { useKlien } from "@/lib/useKlien";
 import { useMuat } from "@/lib/useMuat";
 import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
 
+const PESAN_PERPANJANGAN =
+  "Ada perpanjangan yang belum dibayar pelanggan, tunggu atau minta pelanggan menyelesaikannya.";
 const KONDISI = ["baik", "lecet", "penyok", "retak", "rusak"];
 
 // Pengembalian dan pemeriksaan unit. Ringkasan biaya dihitung back-end lewat
@@ -64,7 +66,9 @@ export default function Pengembalian() {
         setGalatRingkas(
           err.errors
             ? `Lengkapi isian untuk menghitung ringkasan: ${Object.values(err.errors).flat().slice(0, 2).join(" ")}`
-            : err.message,
+            : err.code === "PERPANJANGAN_MENUNGGU"
+              ? PESAN_PERPANJANGAN
+              : err.message,
         );
       },
     );
@@ -96,7 +100,12 @@ export default function Pengembalian() {
   async function onSubmit(e) {
     e.preventDefault();
     await kirim(async () => {
-      await api.post(`/admin/pemesanan/${d.id}/pengembalian`, { form: dataForm(false) });
+      try {
+        await api.post(`/admin/pemesanan/${d.id}/pengembalian`, { form: dataForm(false) });
+      } catch (err) {
+        if (err.code === "PERPANJANGAN_MENUNGGU") err.message = PESAN_PERPANJANGAN;
+        throw err;
+      }
       router.push(`/admin/pesanan/${d.id}?ok=selesai`);
     });
   }

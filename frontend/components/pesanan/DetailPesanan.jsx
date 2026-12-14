@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { rupiah, tambahHari, tanggal } from "@/lib/format";
+import { barisSewa, rupiah, tanggal } from "@/lib/format";
 import { tutupModal } from "@/lib/modal";
 import { METODE, rentang, STATUS_BAYAR, WAJIB_REKENING } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
@@ -13,6 +13,7 @@ import Badge from "@/components/Badge";
 import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
 import Tahapan from "@/components/Tahapan";
+import { bisaPerpanjang, ModalPerpanjang, PerpanjanganMenunggu } from "@/components/pesanan/Perpanjang";
 import FormNilai from "@/components/riwayat/FormNilai";
 import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
 
@@ -63,6 +64,12 @@ export default function DetailPesanan() {
     setPesanOk(teks);
     muatUlang();
   };
+  // Dari popup Snap atau galat perpanjangan: pesan hanya diganti bila ada teks baru.
+  const selesaiPerpanjang = (teks) => {
+    tutupModal();
+    if (teks) setPesanOk(teks);
+    muatUlang();
+  };
 
   return (
     <>
@@ -92,7 +99,7 @@ export default function DetailPesanan() {
         <Badge status={d.status} label={d.label_status_tampilan} peringatan={d.tagihan_tambahan_belum_lunas} />
       </div>
       <div className="kotak">
-        <Tindakan d={d} />
+        <Tindakan d={d} onSelesai={selesaiPerpanjang} />
       </div>
       <div className="grid grid-2" style={{ marginTop: "20px" }}>
         <div className="grid" style={{ alignContent: "start" }}>
@@ -120,6 +127,14 @@ export default function DetailPesanan() {
               </dd>
               <dt>Durasi</dt>
               <dd>{d.durasi} hari</dd>
+              {d.perpanjangan?.jumlah_hari > 0 && (
+                <>
+                  <dt>Perpanjangan</dt>
+                  <dd>
+                    +{d.perpanjangan.jumlah_hari} hari ({rupiah(d.perpanjangan.biaya)})
+                  </dd>
+                </>
+              )}
               <dt>Kembali paling lambat</dt>
               <dd>{tanggal(d.tgl_kembali, true)}, 23.59</dd>
               {!ds && (
@@ -177,12 +192,12 @@ export default function DetailPesanan() {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>
-                    Sewa {rupiah(Math.round(d.total_biaya / d.durasi))} × {d.durasi} hari
-                  </td>
-                  <td className="angka">{rupiah(d.total_biaya)}</td>
-                </tr>
+                {barisSewa(d).map(([u, n]) => (
+                  <tr key={u}>
+                    <td>{u}</td>
+                    <td className="angka">{rupiah(n)}</td>
+                  </tr>
+                ))}
                 <tr className="total">
                   <td>Total sewa</td>
                   <td className="angka">{rupiah(d.total_biaya)}</td>
@@ -199,6 +214,7 @@ export default function DetailPesanan() {
         </div>
       </div>
 
+      {bisaPerpanjang(d) && <ModalPerpanjang d={d} onSelesai={selesaiPerpanjang} />}
       <ModalBatal id={id} onSelesai={() => selesaiMuat("Pesanan dibatalkan.")} />
       <ModalAjukan
         id={id}
@@ -227,7 +243,7 @@ export default function DetailPesanan() {
   );
 }
 
-function Tindakan({ d }) {
+function Tindakan({ d, onSelesai }) {
   const a = d.aksi || {};
   const tombol = [];
   const info = [];
@@ -295,16 +311,14 @@ function Tindakan({ d }) {
         Lihat nota
       </Link>,
     );
-  if (a.bisa_perpanjang)
+  if (bisaPerpanjang(d))
     tombol.push(
-      <Link
-        key="panjang"
-        className="btn garis"
-        href={`/katalog-hasil?tgl_mulai=${tambahHari(1, d.tgl_kembali)}&durasi=1`}
-      >
+      <a key="panjang" className="btn garis" href="#perpanjang">
         Perpanjang sewa
-      </Link>,
+      </a>,
     );
+  if (d.status === "berjalan" && d.perpanjangan?.menunggu)
+    info.push(<PerpanjanganMenunggu key="menunggu" d={d} onSelesai={onSelesai} />);
   if (a.bisa_pesan_lagi)
     tombol.push(
       <Link key="lagi" className="btn garis" href="/katalog">

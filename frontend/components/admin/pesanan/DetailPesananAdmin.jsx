@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { rupiah, tanggal, tanggalJam } from "@/lib/format";
+import { barisSewa, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { BAGIAN, BBM, DOMISILI, JAMINAN, METODE_ADMIN, TAMBAHAN, waLink } from "@/lib/labelAdmin";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
@@ -14,6 +14,9 @@ import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
 import Tahapan from "@/components/Tahapan";
 import { AlertGalat } from "@/components/ui/Galat";
+
+const JENIS_BAYAR = { sewa: "Sewa", tambahan: "Tagihan tambahan", perpanjangan: "Perpanjangan" };
+const STATUS_PERPANJANGAN = { menunggu: "menunggu pembayaran", lunas: "lunas", gagal: "gagal" };
 
 const PESAN_OK = {
   serah: "Unit sudah diserahkan. Pesanan sekarang Berjalan.",
@@ -130,6 +133,12 @@ export default function DetailPesananAdmin() {
                     .replace(":", "."),
                 ],
                 ["Durasi", `${d.durasi} hari`],
+                d.perpanjangan && [
+                  "Perpanjangan",
+                  d.perpanjangan.jumlah_hari > 0
+                    ? `+${d.perpanjangan.jumlah_hari} hari (${rupiah(d.perpanjangan.biaya)}), ${STATUS_PERPANJANGAN[d.perpanjangan.status] || d.perpanjangan.status}`
+                    : STATUS_PERPANJANGAN[d.perpanjangan.status] || d.perpanjangan.status,
+                ],
                 ["Kembali paling lambat", `${tanggal(d.tgl_kembali, true)}, 23.59`],
                 !ds && ["Cara terima unit", d.metode_ambil === "diantar" ? "Diantar" : "Ambil di kantor"],
                 d.lokasi_jemput && [ds ? "Lokasi jemput" : "Alamat antar", d.lokasi_jemput],
@@ -164,7 +173,12 @@ export default function DetailPesananAdmin() {
                           )}
                         </td>
                         <td>
-                          {b.jenis === "tambahan" ? "Tagihan tambahan" : "Sewa"}
+                          {JENIS_BAYAR[b.jenis] || "Sewa"}
+                          {b.jenis === "perpanjangan" && b.tambah_hari > 0 && (
+                            <small className="abu" style={{ display: "block" }}>
+                              +{b.tambah_hari} hari
+                            </small>
+                          )}
                           {b.jenis === "tambahan" && b.catatan && (
                             <small className="abu" style={{ display: "block" }}>
                               {b.catatan}
@@ -398,12 +412,17 @@ function Tindakan({ d, sibuk, jalankan }) {
       </Link>,
     );
   }
+  // Tanggal paling cepat dikirim back-end (aksi.*_paling_cepat); tombol nonaktif bila belum tiba.
+  if (d.status === "dikonfirmasi" && !a.bisa_serahkan && a.serah_paling_cepat)
+    tombol.push(<TombolMenunggu key="serah" label="Serahkan unit" mulai={a.serah_paling_cepat} />);
   if (a.bisa_selesaikan)
     tombol.push(
       <Link key="selesai" className="btn" href={`/admin/pesanan/${d.id}/pengembalian`}>
         Selesaikan pesanan
       </Link>,
     );
+  if (d.status === "berjalan" && !a.bisa_selesaikan && a.selesai_paling_cepat)
+    tombol.push(<TombolMenunggu key="selesai" label="Selesaikan pesanan" mulai={a.selesai_paling_cepat} />);
   if (a.bisa_setujui) {
     isi.push(
       <div key="ajuan" className="alert peringatan">
@@ -433,14 +452,13 @@ function Tindakan({ d, sibuk, jalankan }) {
               {rk.bank} {rk.no_rekening} a.n. {rk.nama_rekening}
             </b>
           </>
-        )}{" "}
-        ({kodeDari(d, r.order_id) || r.order_id}
+        )}
+        <span style={{ display: "block" }}>Pesanan {kodeDari(d, r.order_id) || r.order_id}</span>
         {r.order_id && (
           <small className="abu" style={{ display: "block" }}>
             ID Midtrans: {r.order_id}
           </small>
         )}
-        ).
       </div>,
     );
     tombol.push(
@@ -499,9 +517,22 @@ function Tindakan({ d, sibuk, jalankan }) {
   );
 }
 
+function TombolMenunggu({ label, mulai }) {
+  return (
+    <span style={{ display: "inline-grid", gap: "4px", justifyItems: "start" }}>
+      <button className="btn menunggu" type="button" disabled>
+        {label}
+      </button>
+      <span className="kecil tebal" role="note">
+        Bisa dilakukan mulai {tanggal(mulai, true)}
+      </span>
+    </span>
+  );
+}
+
 function Rincian({ d }) {
   const pg = d.pengembalian;
-  const baris = [[`Sewa ${rupiah(Math.round(d.total_biaya / d.durasi))} × ${d.durasi} hari`, d.total_biaya]];
+  const baris = barisSewa(d);
   if (pg) {
     if (pg.denda_keterlambatan) baris.push([`Denda keterlambatan (${pg.hari_terlambat} hari)`, pg.denda_keterlambatan]);
     if (pg.biaya_kekurangan_bbm) baris.push(["Kekurangan BBM", pg.biaya_kekurangan_bbm]);

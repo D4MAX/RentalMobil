@@ -16,6 +16,17 @@ const TOMBOL = {
   pengajuan_pembatalan: { label: "Putuskan pembatalan", ke: "" },
 };
 
+// Bila flag aksi false karena tanggal belum tiba, baris hanya menampilkan "Lihat detail" (halaman serah
+// terima/pengembalian akan mengalihkan ke detail juga). Tanggalnya ditampilkan di halaman detail.
+const BELUM_WAKTUNYA = {
+  dikonfirmasi: ["bisa_serahkan", "serah_paling_cepat"],
+  berjalan: ["bisa_selesaikan", "selesai_paling_cepat"],
+};
+function belumWaktunya(p) {
+  const [flag, tgl] = BELUM_WAKTUNYA[p.status] || [];
+  return !!p.aksi && p.aksi[flag] === false && !!p.aksi[tgl];
+}
+
 // Daftar pesanan admin: GET /admin/pemesanan?status&q&page (15 per halaman).
 // Filter status berupa dropdown; pilihan disimpan di alamat halaman.
 export default function DaftarPesanan() {
@@ -138,8 +149,11 @@ function Tabel({ res, status, alamat }) {
                   <Badge status={p.status} label={p.label_status_tampilan} peringatan={p.tagihan_tambahan_belum_lunas} />
                 </td>
                 <td>
-                  <Link className="tautan" href={`/admin/pesanan/${p.id}${TOMBOL[p.status]?.ke || ""}`}>
-                    {TOMBOL[p.status]?.label || "Lihat detail"}
+                  <Link
+                    className="tautan"
+                    href={`/admin/pesanan/${p.id}${belumWaktunya(p) ? "" : TOMBOL[p.status]?.ke || ""}`}
+                  >
+                    {belumWaktunya(p) ? "Lihat detail" : TOMBOL[p.status]?.label || "Lihat detail"}
                   </Link>
                 </td>
               </tr>

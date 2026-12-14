@@ -177,6 +177,8 @@
 /* Oranye lebih gelap (#b9571a, kontras putih sekitar 4,7:1) hanya untuk menu aktif dan tombol utama */
 .h-admin .side nav a.aktif { background: #b9571a; }
 .h-admin .btn:not(.garis):not(.bahaya) { background: #b9571a; border-color: #b9571a; }
+/* Tombol aksi admin yang belum waktunya: abu-abu netral (warna sama dengan select nonaktif), tanpa hover. */
+.h-admin .btn.menunggu[disabled]:not(.garis):not(.bahaya) { background: #f3eee8; border-color: #f3eee8; color: var(--abu-teks); opacity: 1; cursor: not-allowed; }
 .h-admin .side nav a, .h-admin .side .keluar a { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .h-admin .side .keluar a { justify-content: center; }
 .h-admin .btn.sm, .h-admin button.tautan, .h-admin .tabel a.tautan { display: inline-flex; align-items: center; gap: 6px; }
