@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SquaresFour, Car, ClipboardText, Wrench, ChartBar } from "@phosphor-icons/react/dist/ssr";
+import { SquaresFour, Car, ClipboardText, Wrench, ChartBar } from "@/components/ui/ikon";
 import Penjaga from "@/components/sesi/Penjaga";
 import TombolKeluar from "./TombolKeluar";
 
