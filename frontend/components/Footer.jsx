@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { InstagramLogo, WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
+import { InstagramLogo, WhatsappLogo } from "@/components/ui/ikon";
 
 const WA = "https://wa.me/6281234567890";
 
