@@ -13,7 +13,7 @@ export default function KontenKatalog() {
           <span>MOBIL</span>
         </h1>
       </section>
-      <main className="wrap">
+      <main className="publik wrap">
         <Suspense fallback={<FormCariKerangka />}>
           <FormCari />
         </Suspense>
