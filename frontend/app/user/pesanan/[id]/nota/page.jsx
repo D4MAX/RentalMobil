@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Halaman from "@/components/Halaman";
 import Nota from "@/components/pesanan/Nota";
+import Rangka from "@/components/ui/Rangka";
 
 import PreloadHero from "@/components/PreloadHero";
 export const metadata = { title: "Nota Pemesanan" };
@@ -15,7 +16,7 @@ export default function HalamanNota() {
         </h1>
       </section>
       <main className="wrap">
-        <Suspense fallback={<p className="memuat">Memuat...</p>}>
+        <Suspense fallback={<Rangka label="Memuat nota" baris={5} polos />}>
           <Nota />
         </Suspense>
       </main>
