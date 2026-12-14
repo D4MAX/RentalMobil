@@ -8,6 +8,9 @@ import { fotoKartu } from "@/lib/fotoMobil";
 import { rentang, tglKembali } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
+import { ClipboardText } from "@/components/ui/ikon";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 import Tahapan from "@/components/Tahapan";
 import FormNilai from "@/components/riwayat/FormNilai";
 
@@ -49,7 +52,7 @@ function DaftarTab({ tab }) {
     return { semua, ada_lagi: meta.page * meta.per_page < meta.total };
   }, [tab, halaman]);
 
-  if (awal) return <p className="memuat">Memuat pesanan...</p>;
+  if (awal) return <Rangka label="Memuat pesanan" baris={3} polos kartu />;
   if (galat)
     return (
       <div className="alert galat" role="alert">
@@ -58,19 +61,18 @@ function DaftarTab({ tab }) {
     );
   if (!data.semua.length) {
     return (
-      <div className="kotak kosong">
-        <div className="ikon" aria-hidden="true">
-          🧾
-        </div>
-        <h2>{tab === "berlangsung" ? "Tidak ada pesanan berlangsung" : "Belum ada riwayat"}</h2>
-        <p className="abu">
-          {tab === "berlangsung"
-            ? "Pesanan yang sedang diproses akan tampil di sini."
-            : "Pesanan yang selesai atau dibatalkan akan tampil di sini."}
-        </p>
-        <Link className="btn" href="/katalog">
-          Buka Katalog
-        </Link>
+      <div className="kotak">
+        <Kosong
+          Ikon={ClipboardText}
+          judul="Belum ada pesanan"
+          teks={
+            tab === "berlangsung"
+              ? "Pesanan yang sedang diproses akan tampil di sini."
+              : "Pesanan yang selesai atau dibatalkan akan tampil di sini."
+          }
+          href="/katalog"
+          aksi="Buka Katalog"
+        />
       </div>
     );
   }
