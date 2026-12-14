@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ClockCounterClockwise, Car, Wrench } from "@/components/ui/ikon";
 import { api, ApiError } from "@/lib/api";
 import { rupiah, tambahHari, tanggal } from "@/lib/format";
 import { tutupModal } from "@/lib/modal";
@@ -10,7 +11,10 @@ import { useMuat } from "@/lib/useMuat";
 import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
 import { DaftarTerdampak } from "@/components/admin/Konfirmasi";
 import Modal from "@/components/Modal";
+import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 const TINGKAT = { ringan: "Ringan", sedang: "Sedang", perlu_bengkel: "Perlu bengkel" };
 const PENGINGAT = { sedang_diservis: ["Sedang diservis", "segera"], perlu_servis: ["Perlu servis", "perlu"], segera: ["Segera", "segera"], aman: ["Aman", "aman"] };
@@ -42,7 +46,7 @@ export default function Servis() {
   const batal = useKirim();
   const interval = useKirim();
 
-  if (awal) return <p className="memuat">Memuat data servis...</p>;
+  if (awal) return <Rangka label="Memuat data servis" kotak={3} baris={4} />;
   if (galatMuat) return <div className="alert galat">{galatMuat.message}</div>;
   const { ringkasan: rk, sedang_servis: sedang, riwayat, unit } = data;
   const daftarTipe = [...new Map(unit.map((u) => [String(u.tipe_id), u.tipe_nama])).entries()];
@@ -173,8 +177,8 @@ export default function Servis() {
             <tbody>
               {!sedang.length && (
                 <tr>
-                  <td colSpan={7} className="memuat">
-                    Tidak ada unit yang sedang diservis.
+                  <td colSpan={7}>
+                    <Kosong Ikon={Wrench} teks="Tidak ada unit yang sedang diservis." href="#catat-servis" aksi="Catat servis" />
                   </td>
                 </tr>
               )}
@@ -230,8 +234,8 @@ export default function Servis() {
             <tbody>
               {!unit.length && (
                 <tr>
-                  <td colSpan={5} className="memuat">
-                    Belum ada unit.
+                  <td colSpan={5}>
+                    <Kosong Ikon={Car} teks="Belum ada unit." href="/admin/kelola-mobil" aksi="Buka Kelola Mobil" />
                   </td>
                 </tr>
               )}
@@ -254,16 +258,16 @@ export default function Servis() {
                       )}
                     </td>
                     <td>
-                      <span className={`badge ${jenis}`}>
+                      <Badge jenis={jenis}>
                         {label}
                         {u.status === "segera" && u.sisa_km > 0
                           ? `, ${Number(u.sisa_km).toLocaleString("id-ID")} km lagi`
                           : ""}
-                      </span>
+                      </Badge>
                       {u.sedang_disewa && (
                         <>
                           {" "}
-                          <span className="badge disewa">Disewa, servis saat kembali</span>
+                          <Badge jenis="disewa">Disewa, servis saat kembali</Badge>
                         </>
                       )}
                     </td>
@@ -315,8 +319,8 @@ export default function Servis() {
             <tbody>
               {!riwayat.length && (
                 <tr>
-                  <td colSpan={8} className="memuat">
-                    Belum ada riwayat servis.
+                  <td colSpan={8}>
+                    <Kosong Ikon={ClockCounterClockwise} teks="Belum ada riwayat servis." />
                   </td>
                 </tr>
               )}
@@ -332,9 +336,9 @@ export default function Servis() {
                   <td className="angka">{s.biaya_bengkel == null ? "-" : rupiah(s.biaya_bengkel)}</td>
                   <td className="angka">{rupiah(s.biaya_ditagih_ke_penyewa)}</td>
                   <td>
-                    <span className={`badge ${s.status === "selesai" ? "selesai" : "dibatalkan"}`}>
+                    <Badge jenis={s.status === "selesai" ? "selesai" : "dibatalkan"}>
                       {s.status === "selesai" ? "Selesai" : "Dibatalkan"}
-                    </span>
+                    </Badge>
                   </td>
                 </tr>
               ))}
