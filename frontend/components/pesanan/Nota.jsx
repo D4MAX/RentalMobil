@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { api, bukaPdf, unduh } from "@/lib/api";
-import { barisSewa, rupiah, tanggal } from "@/lib/format";
+import { barisSewa, namaTipe, rupiah, tanggal } from "@/lib/format";
 import { METODE, rentang, STATUS_BAYAR } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
@@ -84,7 +84,7 @@ export default function Nota() {
             <h3>Data pesanan</h3>
             <dl className="data-baris" style={kolom(110)}>
               <dt>Mobil</dt>
-              <dd>{d.tipe.nama}</dd>
+              <dd>{namaTipe(d.tipe)}</dd>
               <dt>Jenis</dt>
               <dd>
                 {d.jenis_sewa === "dengan_sopir"

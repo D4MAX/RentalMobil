@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { rupiah, tambahHari, tanggal } from "@/lib/format";
+import { namaTipe, rupiah, tambahHari, tanggal } from "@/lib/format";
 import { BAGIAN, BBM, bersihkanForm, galatKeNamaIsian, TAMBAHAN } from "@/lib/labelAdmin";
 import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
@@ -132,7 +132,7 @@ export default function Pengembalian() {
         <section className="kartu">
           <div className="kolom-4">
             <Info label="Pelanggan" isi={d.pelanggan.nama} />
-            <Info label="Unit" isi={`${d.tipe.nama}${d.plat_nomor ? ` · ${d.plat_nomor}` : ""}`} />
+            <Info label="Unit" isi={`${namaTipe(d.tipe)}${d.plat_nomor ? ` · ${d.plat_nomor}` : ""}`} />
             <Info label="Tarif per hari" isi={rupiah(Math.round(d.total_biaya / d.durasi))} />
             <Info label="Kembali paling lambat" isi={`${tanggal(d.tgl_kembali, true)}, 23.59`} />
           </div>

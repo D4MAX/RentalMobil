@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { rupiah } from "@/lib/format";
+import { namaTipe, rupiah } from "@/lib/format";
 import { muatSnap } from "@/lib/midtrans";
 import { rentang } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
@@ -131,7 +131,7 @@ export default function Pembayaran() {
       <dl className="data-baris">
         <dt>Mobil</dt>
         <dd>
-          {d.tipe.nama} (
+          {namaTipe(d.tipe)} (
           {d.jenis_sewa === "dengan_sopir" ? "dengan sopir" : `lepas kunci${d.transmisi ? `, ${d.transmisi}` : ""}`})
         </dd>
         <dt>Tanggal</dt>

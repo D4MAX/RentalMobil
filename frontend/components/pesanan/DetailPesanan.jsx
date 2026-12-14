@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { barisSewa, rupiah, tanggal } from "@/lib/format";
+import { barisSewa, namaTipe, rupiah, tanggal } from "@/lib/format";
 import { tutupModal } from "@/lib/modal";
 import { METODE, rentang, STATUS_BAYAR, WAJIB_REKENING } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
@@ -93,7 +93,7 @@ export default function DetailPesanan() {
         <div>
           <h1>Pesanan {d.nomor}</h1>
           <span className="abu">
-            {d.tipe.nama} · {ds ? "Dengan sopir" : "Lepas kunci"}
+            {namaTipe(d.tipe)} · {ds ? "Dengan sopir" : "Lepas kunci"}
           </span>
         </div>
         <Badge status={d.status} label={d.label_status_tampilan} peringatan={d.tagihan_tambahan_belum_lunas} />
@@ -112,7 +112,7 @@ export default function DetailPesanan() {
             <dl className="data-baris">
               <dt>Tipe</dt>
               <dd>
-                {d.tipe.nama}
+                {namaTipe(d.tipe)}
                 {d.transmisi ? ` (${d.transmisi})` : ""}
               </dd>
               <dt>Jenis sewa</dt>

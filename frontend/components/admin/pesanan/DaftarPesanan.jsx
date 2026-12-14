@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { tanggal } from "@/lib/format";
+import { namaTipe, tanggal } from "@/lib/format";
 import { st, STATUS } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
@@ -136,7 +136,7 @@ function Tabel({ res, status, alamat }) {
                 <td className="tebal">{p.nomor}</td>
                 <td>{p.pelanggan.nama}</td>
                 <td>
-                  {p.tipe.nama}
+                  {namaTipe(p.tipe)}
                   {p.plat_nomor && (
                     <>
                       {" · "}
@@ -146,7 +146,11 @@ function Tabel({ res, status, alamat }) {
                 </td>
                 <td>{tanggal(p.tgl_pesan, true)}</td>
                 <td>
-                  <Badge status={p.status} label={p.label_status_tampilan} peringatan={p.tagihan_tambahan_belum_lunas} />
+                  <Badge
+                    status={p.status}
+                    label={p.label_status_tampilan}
+                    peringatan={p.tagihan_tambahan_belum_lunas}
+                  />
                 </td>
                 <td>
                   <Link

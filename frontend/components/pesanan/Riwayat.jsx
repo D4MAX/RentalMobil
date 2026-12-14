@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { rupiah } from "@/lib/format";
+import { namaTipe, rupiah } from "@/lib/format";
 import { fotoKartu } from "@/lib/fotoMobil";
 import { rentang, tglKembali } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
@@ -102,9 +102,10 @@ function KartuPesanan({ p }) {
   const aksi = AKSI[p.aksi_utama]?.(p);
   return (
     <div className="kartu">
-      <img src={fotoKartu({ nama: p.tipe.nama, foto: p.tipe.foto || [] }, p.jenis_sewa)} alt={p.tipe.nama} />
+      <img src={fotoKartu({ nama: p.tipe.nama, foto: p.tipe.foto || [] }, p.jenis_sewa)} alt={namaTipe(p.tipe)} />
       <div className="detail">
-        <b>{p.tipe.nama}</b> · {p.nomor} <Badge status={p.status} label={p.label_status_tampilan} peringatan={p.tagihan_tambahan_belum_lunas} />
+        <b>{namaTipe(p.tipe)}</b> · {p.nomor}{" "}
+        <Badge status={p.status} label={p.label_status_tampilan} peringatan={p.tagihan_tambahan_belum_lunas} />
         {p.tagihan_tambahan_belum_lunas && <span className="tanda-tagihan">Ada tagihan tambahan</span>}
         <br />
         {rentang(p.tgl_mulai, tglKembali(p.tgl_mulai, p.durasi))} · {p.durasi} hari · {rupiah(p.total_biaya)}

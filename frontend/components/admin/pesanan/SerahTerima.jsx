@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { rupiah, tanggal } from "@/lib/format";
+import { namaTipe, rupiah, tanggal } from "@/lib/format";
 import { bersihkanForm, DOMISILI, galatKeNamaIsian } from "@/lib/labelAdmin";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
@@ -73,7 +73,7 @@ export default function SerahTerima() {
           <h2>Data Pesanan</h2>
           <div className="kolom-4">
             <Info label="Pelanggan" isi={d.pelanggan.nama} />
-            <Info label="Tipe" isi={`${d.tipe.nama}${d.transmisi ? ` (${d.transmisi})` : ""}`} />
+            <Info label="Tipe" isi={`${namaTipe(d.tipe)}${d.transmisi ? ` (${d.transmisi})` : ""}`} />
             <Info label="Jenis" isi={lk ? "Lepas kunci" : "Dengan sopir"} />
             <Info label="Tarif per hari" isi={rupiah(Math.round(d.total_biaya / d.durasi))} />
           </div>

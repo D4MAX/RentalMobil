@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { rupiah, tambahHari, tanggal } from "@/lib/format";
+import { namaTipe, rupiah, tambahHari, tanggal } from "@/lib/format";
 import { muatSnap } from "@/lib/midtrans";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
@@ -121,7 +121,7 @@ export function ModalPerpanjang({ d, onSelesai }) {
       <dl className="data-baris">
         <dt>Mobil</dt>
         <dd>
-          {d.tipe.nama} · {jenisSewa(d)}
+          {namaTipe(d.tipe)} · {jenisSewa(d)}
         </dd>
         <dt>Tanggal kembali</dt>
         <dd>

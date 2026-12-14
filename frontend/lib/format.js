@@ -70,3 +70,8 @@ export function barisSewa(d) {
   if (hari) baris.push([`Perpanjangan ${tarif} × ${hari} hari`, d.perpanjangan.biaya]);
   return baris;
 }
+
+/** Nama mobil untuk tampilan: "Xpander 2022", atau nama saja bila tahun kosong. */
+export function namaTipe(t) {
+  return t.tahun ? `${t.nama} ${t.tahun}` : t.nama;
+}

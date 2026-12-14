@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { barisSewa, rupiah, tanggal, tanggalJam } from "@/lib/format";
+import { barisSewa, namaTipe, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { BAGIAN, BBM, DOMISILI, JAMINAN, METODE_ADMIN, TAMBAHAN, waLink } from "@/lib/labelAdmin";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
@@ -101,7 +101,7 @@ export default function DetailPesananAdmin() {
         <div>
           <h1>{d.nomor}</h1>
           <span className="abu">
-            Dipesan {tanggal(d.tgl_pesan, true)} · {d.tipe.nama} · {ds ? "Dengan sopir" : "Lepas kunci"}
+            Dipesan {tanggal(d.tgl_pesan, true)} · {namaTipe(d.tipe)} · {ds ? "Dengan sopir" : "Lepas kunci"}
           </span>
         </div>
         <Badge status={d.status} label={d.label_status_tampilan} peringatan={d.tagihan_tambahan_belum_lunas} />
@@ -119,7 +119,7 @@ export default function DetailPesananAdmin() {
             <h2>Data Pesanan</h2>
             <Dl
               baris={[
-                ["Tipe", `${d.tipe.nama}${d.transmisi ? ` (${d.transmisi})` : ""}`],
+                ["Tipe", `${namaTipe(d.tipe)}${d.transmisi ? ` (${d.transmisi})` : ""}`],
                 ["Jenis sewa", ds ? "Dengan sopir" : "Lepas kunci"],
                 [
                   "Plat nomor",
