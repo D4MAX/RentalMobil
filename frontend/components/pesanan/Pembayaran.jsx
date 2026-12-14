@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { namaTipe, rupiah } from "@/lib/format";
 import { muatSnap } from "@/lib/midtrans";
 import { rentang } from "@/lib/status";
+import Rangka from "@/components/ui/Rangka";
 import { useMuat } from "@/lib/useMuat";
 
 function ambilToken(id) {
@@ -50,7 +51,7 @@ export default function Pembayaran() {
     if (d && d.status !== "menunggu_pembayaran" && d.status !== "dibatalkan") router.replace(`/user/pesanan/${d.id}`);
   }, [d, router]);
 
-  if (awal) return <p className="memuat">Memuat pesanan...</p>;
+  if (awal) return <Rangka label="Memuat pesanan" baris={4} polos />;
   if (galat) {
     return (
       <div className="kotak kosong">
@@ -122,7 +123,7 @@ export default function Pembayaran() {
   }
 
   return (
-    <div className="kotak">
+    <div className="kotak muncul">
       <h1 style={{ fontSize: "24px" }}>Pembayaran</h1>
       <p>
         Pesanan <b>{d.nomor}</b> sudah dibuat. Unit ditahan selama 1 jam sampai pembayaran selesai.
