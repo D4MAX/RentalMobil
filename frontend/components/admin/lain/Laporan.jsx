@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChartBar } from "@/components/ui/ikon";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, unduh } from "@/lib/api";
@@ -8,6 +9,8 @@ import { rupiah, tanggal } from "@/lib/format";
 import { st } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 const PERIODE = { 7: "7 hari terakhir", 30: "30 hari terakhir", bulan_ini: "Bulan ini", bulan_lalu: "Bulan lalu" };
 
@@ -73,7 +76,7 @@ export default function Laporan() {
       </form>
       {pdf.galat && <div className="alert galat">{pdf.galat}</div>}
       {galat && <div className="alert galat">{galat.message}</div>}
-      {memuat && !data && <p className="memuat">Memuat laporan...</p>}
+      {memuat && !data && <Rangka label="Memuat laporan" kotak={3} baris={4} />}
       {data && (
         <>
           <p className="abu">
@@ -109,7 +112,7 @@ export default function Laporan() {
           <section className="kartu">
             <h2>Pesanan pada periode ini</h2>
             {!data.data.length ? (
-              <p className="memuat">Tidak ada pesanan pada periode ini.</p>
+              <Kosong Ikon={ChartBar} teks="Tidak ada pesanan pada periode ini." />
             ) : (
               <div className="tabel-bungkus">
                 <table className="tabel">
