@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowCounterClockwise, Trash } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Trash } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
-import { tanggal } from "@/lib/format";
+import { namaTipe, tanggal } from "@/lib/format";
 import { useMuat } from "@/lib/useMuat";
 import { useKonfirmasi } from "@/components/admin/Konfirmasi";
 import Plat from "@/components/Plat";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 const sisa = (h) => (h === 0 ? "Menunggu pembersihan" : `${h} hari lagi`);
 
@@ -24,7 +26,7 @@ export default function Sampah() {
     onGagal: (err) => setInfo({ teks: err.message, jenis: "galat" }),
   });
 
-  if (awal) return <p className="memuat">Memuat tempat sampah...</p>;
+  if (awal) return <Rangka label="Memuat tempat sampah" baris={4} />;
   if (galat) return <div className="alert galat">{galat.message}</div>;
   const { tipe, unit } = data;
 
@@ -88,8 +90,8 @@ export default function Sampah() {
           <tbody>
             {!jumlah && (
               <tr>
-                <td colSpan={kepala.length + 1} className="memuat">
-                  {kosong}
+                <td colSpan={kepala.length + 1}>
+                  <Kosong Ikon={Trash} teks={kosong} />
                 </td>
               </tr>
             )}
@@ -113,7 +115,9 @@ export default function Sampah() {
         </div>
       )}
       {!tipe.length && !unit.length ? (
-        <p className="memuat">Tempat sampah kosong</p>
+        <section className="kartu">
+          <Kosong Ikon={Trash} teks="Tempat sampah kosong." href="/admin/kelola-mobil" aksi="Kembali ke Kelola Mobil" />
+        </section>
       ) : (
         <>
           {tabel({
@@ -132,8 +136,8 @@ export default function Sampah() {
                 {aksi({
                   jenis: "tipe",
                   id: t.id,
-                  nama: `Tipe ${t.nama}`,
-                  teks: `Tipe ${t.nama} beserta fotonya${t.jumlah_unit_di_sampah ? ` dan ${t.jumlah_unit_di_sampah} unit di tempat sampah` : ""} dihapus selamanya.`,
+                  nama: `Tipe ${namaTipe(t)}`,
+                  teks: `Tipe ${namaTipe(t)} beserta fotonya${t.jumlah_unit_di_sampah ? ` dan ${t.jumlah_unit_di_sampah} unit di tempat sampah` : ""} dihapus selamanya.`,
                 })}
               </tr>
             )),
@@ -148,7 +152,7 @@ export default function Sampah() {
                 <td>
                   <Plat>{u.plat_nomor}</Plat> {u.warna}
                 </td>
-                <td>{u.tipe?.nama || "-"}</td>
+                <td>{u.tipe ? namaTipe({ nama: u.tipe.nama, tahun: u.tahun }) : "-"}</td>
                 <td>{tanggal(u.dihapus_pada, true)}</td>
                 <td>{u.punya_riwayat ? "Punya riwayat, tidak dibuang otomatis" : sisa(u.sisa_hari)}</td>
                 {aksi({
