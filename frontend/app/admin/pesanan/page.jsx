@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Rangka from "@/components/ui/Rangka";
 import PanelAdmin from "@/components/admin/PanelAdmin";
 import DaftarPesanan from "@/components/admin/pesanan/DaftarPesanan";
 
@@ -12,7 +13,7 @@ export default function HalamanPesanan() {
           <h1>Pesanan</h1>
           <p>Kelola serah terima dan penyelesaian pesanan.</p>
         </header>
-        <Suspense fallback={<p className="memuat">Memuat...</p>}>
+        <Suspense fallback={<Rangka label="Memuat pesanan" baris={6} />}>
           <DaftarPesanan />
         </Suspense>
       </main>
