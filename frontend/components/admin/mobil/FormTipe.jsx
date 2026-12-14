@@ -1,5 +1,8 @@
 "use client";
 
+import { CarProfile } from "@/components/ui/ikon";
+import { Tag } from "@/components/ui/ikon";
+import { Camera } from "@/components/ui/ikon";
 import Link from "next/link";
 import { useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -100,11 +103,17 @@ export default function FormTipe() {
       {q.get("pulih") && (
         <div className="alert sukses">Tipe lama sudah dipulihkan. Periksa datanya lalu simpan bila perlu diubah.</div>
       )}
-      <form id="form-tipe" onSubmit={onSubmit} encType="multipart/form-data">
+      <form id="form-tipe" className="form-rapi" onSubmit={onSubmit} encType="multipart/form-data">
+        <p className="ket-wajib">
+          <span aria-hidden="true">*</span> wajib diisi
+        </p>
         <AlertGalat galat={g} />
         <TawarPulihkan galat={galat} jenis="tipe" />
         <section className="kartu">
-          <h2>Data tipe</h2>
+          <h2 className="judul-bagian">
+            <CarProfile aria-hidden="true" size={18} weight="duotone" />
+            Data tipe
+          </h2>
           <div className="kolom-2">
             <div>
               <label htmlFor="nama">Nama tipe</label>
@@ -163,7 +172,10 @@ export default function FormTipe() {
           </div>
         </section>
         <section className="kartu">
-          <h2>Tarif per hari</h2>
+          <h2 className="judul-bagian">
+            <Tag aria-hidden="true" size={18} weight="duotone" />
+            Tarif per hari
+          </h2>
           <div className="kolom-3">
             <Tarif id="t1" nama="harga_sopir_per_hari" label="Dengan sopir (Rp)" t={t} g={g} />
             <Tarif id="t2" nama="harga_lepas_kunci_manual" label="Lepas kunci manual (Rp)" t={t} g={g} />
@@ -174,7 +186,10 @@ export default function FormTipe() {
           </p>
         </section>
         <section className="kartu">
-          <h2>Foto</h2>
+          <h2 className="judul-bagian">
+            <Camera aria-hidden="true" size={18} weight="duotone" />
+            Foto
+          </h2>
           <p className="ket">
             Sampai 3 foto, jpg atau png, maksimal 2 MB. Foto pertama tampil di kartu katalog.{" "}
             {sisa > 0 ? `Bisa menambah ${sisa} foto lagi.` : "Sudah 3 foto. Hapus foto lama untuk menggantinya."}
@@ -209,13 +224,13 @@ export default function FormTipe() {
             ))}
           </div>
         </section>
-        <div className="baris">
-          <button className="btn" type="button" onClick={bukaKonfirmasiSimpan}>
-            Simpan
-          </button>
+        <div className="baris bilah-aksi">
           <Link className="btn garis" href="/admin/kelola-mobil">
             Batal
           </Link>
+          <button className="btn" type="button" onClick={bukaKonfirmasiSimpan}>
+            Simpan
+          </button>
         </div>
       </form>
       <Modal id="konfirmasi" label="Data sudah benar?">
