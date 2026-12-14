@@ -16,7 +16,7 @@ export default function HalamanKatalogHasil() {
           <span>MOBIL</span>
         </h1>
       </section>
-      <main className="wrap">
+      <main className="publik wrap">
         <Suspense fallback={<p className="memuat">Memuat...</p>}>
           <FormCari />
           <p className="kecil">Tanggal mulai paling cepat besok dan paling jauh 30 hari. Durasi 1 sampai 30 hari.</p>
