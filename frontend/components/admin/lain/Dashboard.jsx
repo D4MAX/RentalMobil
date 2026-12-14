@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { Car, CheckCircle, Clock, Key, Wallet, WarningCircle, Wrench } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
 import { rupiah } from "@/lib/format";
 import { useMuat } from "@/lib/useMuat";
+import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 
 export const TUGAS = {
   pengajuan_pembatalan: "Putuskan pembatalan",
@@ -26,7 +30,7 @@ export default function Dashboard() {
     return { ...d.data, pendapatan: l ? l.data.ringkasan.total_pendapatan : null };
   });
 
-  if (awal) return <p className="memuat">Memuat ringkasan...</p>;
+  if (awal) return <Rangka label="Memuat ringkasan" kotak={4} baris={4} />;
   if (galat) return <div className="alert galat">{galat.message}</div>;
   const h = data.hitungan;
   const tugas = data.tugas_admin || [];
@@ -39,13 +43,15 @@ export default function Dashboard() {
       <h2 className="judul-grup">Pesanan</h2>
       <div className="grid grid-4">
         <Stat
+          Ikon={Clock}
           label="Menunggu pembayaran"
           isi={h.menunggu_pembayaran}
           href="/admin/pesanan?status=menunggu_pembayaran"
         />
-        <Stat label="Dikonfirmasi" isi={h.dikonfirmasi} href="/admin/pesanan?status=dikonfirmasi" />
-        <Stat label="Berjalan" isi={h.berjalan} href="/admin/pesanan?status=berjalan" />
+        <Stat Ikon={CheckCircle} label="Dikonfirmasi" isi={h.dikonfirmasi} href="/admin/pesanan?status=dikonfirmasi" />
+        <Stat Ikon={Key} label="Berjalan" isi={h.berjalan} href="/admin/pesanan?status=berjalan" />
         <Stat
+          Ikon={WarningCircle}
           label="Pengajuan pembatalan"
           isi={h.pengajuan_pembatalan}
           href="/admin/pesanan?status=pengajuan_pembatalan"
@@ -54,9 +60,10 @@ export default function Dashboard() {
       </div>
       <h2 className="judul-grup">Armada dan pendapatan</h2>
       <div className="grid grid-3">
-        <Stat label="Unit tersedia" isi={h.unit_tersedia} ket="siap dipesan" />
-        <Stat label="Unit dalam servis" isi={h.unit_dalam_servis} ket="tidak muncul di katalog" />
+        <Stat Ikon={Car} label="Unit tersedia" isi={h.unit_tersedia} ket="siap dipesan" />
+        <Stat Ikon={Wrench} label="Unit dalam servis" isi={h.unit_dalam_servis} ket="tidak muncul di katalog" />
         <Stat
+          Ikon={Wallet}
           label="Pendapatan terkonfirmasi"
           isi={data.pendapatan == null ? "-" : rupiah(data.pendapatan)}
           ket="7 hari terakhir (Dikonfirmasi, Berjalan, Selesai)"
@@ -66,9 +73,7 @@ export default function Dashboard() {
       <section className="kartu jarak">
         <div className="baris sebar">
           <h2>Perlu tindakan</h2>
-          <span className={tugas.length ? "badge perlu" : "badge aman"}>
-            {tugas.length ? `${tugas.length} tugas` : "Beres"}
-          </span>
+          <Badge jenis={tugas.length ? "perlu" : "aman"}>{tugas.length ? `${tugas.length} tugas` : "Beres"}</Badge>
         </div>
         <p className="ket">Pesanan yang menunggu keputusan atau pengerjaan admin.</p>
         <div className="tabel-bungkus">
@@ -83,8 +88,8 @@ export default function Dashboard() {
             <tbody>
               {!tugas.length && (
                 <tr>
-                  <td colSpan={3} className="memuat">
-                    Tidak ada yang perlu ditindaklanjuti.
+                  <td colSpan={3}>
+                    <Kosong Ikon={CheckCircle} teks="Tidak ada yang perlu ditindaklanjuti." />
                   </td>
                 </tr>
               )}
@@ -110,9 +115,9 @@ export default function Dashboard() {
             {Object.entries(PENGINGAT).map(
               ([k, [label, jenis]]) =>
                 hitungServis[k] > 0 && (
-                  <span key={k} className={`badge ${jenis}`}>
+                  <Badge key={k} jenis={jenis}>
                     {label} {hitungServis[k]}
-                  </span>
+                  </Badge>
                 ),
             )}
           </div>
@@ -128,8 +133,8 @@ export default function Dashboard() {
             <tbody>
               {!pengingat.length && (
                 <tr>
-                  <td colSpan={2} className="memuat">
-                    Semua unit masih aman dari jadwal servis.
+                  <td colSpan={2}>
+                    <Kosong Ikon={CheckCircle} teks="Semua unit masih aman dari jadwal servis." />
                   </td>
                 </tr>
               )}
@@ -141,7 +146,7 @@ export default function Dashboard() {
                       <Plat>{x.plat_nomor}</Plat>
                     </td>
                     <td>
-                      <span className={`badge ${jenis}`}>{label}</span>
+                      <Badge jenis={jenis}>{label}</Badge>
                     </td>
                   </tr>
                 );
@@ -154,10 +159,15 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ label, isi, ket, warna, href, perhatian }) {
+function Stat({ Ikon, label, isi, ket, warna, href, perhatian }) {
   const isiKartu = (
     <>
-      <div className="label">{label}</div>
+      <div className="stat-kepala">
+        <div className="label">{label}</div>
+        <span className="stat-ikon">
+          <Ikon size={20} weight="duotone" aria-hidden="true" />
+        </span>
+      </div>
       <div className={isi === 0 ? "angka nol" : "angka"}>{isi}</div>
       {ket && <p className="ket">{ket}</p>}
     </>
