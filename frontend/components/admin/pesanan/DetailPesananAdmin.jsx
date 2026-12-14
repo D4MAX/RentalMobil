@@ -13,6 +13,7 @@ import Badge from "@/components/Badge";
 import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
 import Tahapan from "@/components/Tahapan";
+import Rangka from "@/components/ui/Rangka";
 import { AlertGalat } from "@/components/ui/Galat";
 
 const JENIS_BAYAR = { sewa: "Sewa", tambahan: "Tagihan tambahan", perpanjangan: "Perpanjangan" };
@@ -76,7 +77,7 @@ export default function DetailPesananAdmin() {
     });
   }
 
-  if (awal) return <p className="memuat">Memuat pesanan...</p>;
+  if (awal) return <Rangka label="Memuat pesanan" baris={5} />;
   if (galat)
     return (
       <section className="kartu">
