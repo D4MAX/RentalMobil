@@ -29,7 +29,7 @@ export default function KirimUlang({ pakaiIsian = false }) {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form className="form-umum" onSubmit={onSubmit}>
       <AlertGalat galat={galat} />
       {galat?.code === "EMAIL_SUDAH_TERVERIFIKASI" && (
         <p>
