@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PreloadHero from "@/components/PreloadHero";
+import { ArrowRight } from "@/components/ui/ikon";
 
 // Isi halaman yang sama untuk pengunjung (base "") dan pelanggan (base "/user").
 export default function KontenIndex({ base = "" }) {
@@ -22,7 +23,7 @@ export default function KontenIndex({ base = "" }) {
           </a>
         </div>
       </section>
-      <main className="wrap">
+      <main className="publik wrap">
         <h2>Kenapa Harus Memilih Kami?</h2>
         <div className="grid grid-3">
           <div className="kotak keunggulan">
@@ -109,14 +110,17 @@ export default function KontenIndex({ base = "" }) {
           <div className="kotak langkah">
             <span className="nomor">1</span>
             <p>Pilih mobil</p>
+            <ArrowRight className="panah-langkah" size={24} weight="bold" aria-hidden="true" />
           </div>
           <div className="kotak langkah">
             <span className="nomor">2</span>
             <p>Isi pesanan</p>
+            <ArrowRight className="panah-langkah" size={24} weight="bold" aria-hidden="true" />
           </div>
           <div className="kotak langkah">
             <span className="nomor">3</span>
             <p>Bayar (QRIS atau virtual account)</p>
+            <ArrowRight className="panah-langkah" size={24} weight="bold" aria-hidden="true" />
           </div>
           <div className="kotak langkah">
             <span className="nomor">4</span>
