@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SquaresFour, Car, ClipboardText, Wrench, ChartBar } from "@phosphor-icons/react";
+import { SquaresFour, Car, ClipboardText, Wrench, ChartBar } from "@/components/ui/ikon";
 import TombolKeluar from "./TombolKeluar";
 
 const MENU = [
