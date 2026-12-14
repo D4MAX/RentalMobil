@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Trash } from "@phosphor-icons/react";
+import { Car, Trash } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
 import { useMuat } from "@/lib/useMuat";
 import { useKonfirmasi } from "@/components/admin/Konfirmasi";
+import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
+import Kosong from "@/components/ui/Kosong";
+import Rangka from "@/components/ui/Rangka";
 import { STATUS_UNIT } from "./DaftarMobil";
 
 const BADGE_UNIT = {
@@ -76,11 +79,11 @@ export default function UnitTipe({ idTipe }) {
         </div>
       )}
       {awal ? (
-        <p className="memuat">Memuat unit...</p>
+        <Rangka label="Memuat unit" baris={3} polos />
       ) : galat ? (
         <div className="alert galat">{galat.message}</div>
       ) : (
-        <div className="tabel-bungkus">
+        <div className="tabel-bungkus tabel-tumbuh">
           <table className="tabel">
             <thead>
               <tr>
@@ -95,8 +98,13 @@ export default function UnitTipe({ idTipe }) {
             <tbody>
               {!unit.length && (
                 <tr>
-                  <td colSpan={6} className="memuat">
-                    Belum ada unit untuk tipe ini. Klik Tambah unit.
+                  <td colSpan={6}>
+                    <Kosong
+                      Ikon={Car}
+                      teks="Belum ada unit untuk tipe ini."
+                      href={`/admin/kelola-mobil/unit/baru?tipe=${idTipe}`}
+                      aksi="Tambah unit"
+                    />
                   </td>
                 </tr>
               )}
@@ -114,7 +122,7 @@ export default function UnitTipe({ idTipe }) {
                       {u.km_terakhir != null ? `${Number(u.km_terakhir).toLocaleString("id-ID")} km` : "-"}
                     </td>
                     <td>
-                      <span className={`badge ${BADGE_UNIT[s] || ""}`}>{STATUS_UNIT[s] || s}</span>
+                      <Badge jenis={BADGE_UNIT[s] || ""}>{STATUS_UNIT[s] || s}</Badge>
                     </td>
                     <td className="aksi-baris">
                       {s === "tersedia" && (
