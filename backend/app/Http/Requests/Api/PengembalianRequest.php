@@ -46,6 +46,7 @@ class PengembalianRequest extends ApiRequest
     public function rules(): array
     {
         $kunci = Pemesanan::query()->find($this->route('id'))?->jenis_sewa === 'lepas_kunci';
+        $maks = 'max:'.config('rental.maks_nominal_admin');
 
         $aturan = [
             'tgl_kembali' => ['required', 'date_format:Y-m-d'],
@@ -70,21 +71,21 @@ class PengembalianRequest extends ApiRequest
             // Khusus lepas kunci (dengan sopir sudah termasuk BBM dan tanpa jaminan)
             'odometer_akhir' => [$kunci ? 'required' : 'nullable', 'integer', 'min:0'],
             'bbm_akhir' => [$kunci ? 'required' : 'nullable', 'in:'.implode(',', SerahTerimaRequest::BBM)],
-            'biaya_kekurangan_bbm' => [$kunci ? 'required' : 'nullable', 'integer', 'min:0'],
+            'biaya_kekurangan_bbm' => [$kunci ? 'required' : 'nullable', 'integer', 'min:0', $maks],
             'kebersihan' => [$kunci ? 'required' : 'nullable', 'in:bersih,kotor_biasa,sangat_kotor'],
         ];
 
         foreach (self::BAGIAN as $b) {
             $rusak = fn () => $this->tidakBaik($b);
             $aturan["kondisi.{$b}"] = ['required', 'in:'.implode(',', self::KONDISI)];
-            $aturan["biaya.{$b}"] = [Rule::requiredIf($rusak), 'nullable', 'integer', 'min:0'];
+            $aturan["biaya.{$b}"] = [Rule::requiredIf($rusak), 'nullable', 'integer', 'min:0', $maks];
             // Kerusakan masuk tagihan tambahan, jadi wajib ada catatannya
             $aturan["keterangan.{$b}"] = [Rule::requiredIf($rusak), 'nullable', 'string', 'max:255'];
             // nullable: kolom foto yang dikirim kosong (teks kosong) dianggap tidak dikirim, bukan diperiksa sebagai gambar
             $aturan["foto.{$b}"] = [Rule::requiredIf(fn () => $rusak() && ! $this->preview()), 'nullable', 'image', 'max:5120'];
         }
         foreach (self::JENIS_TAMBAHAN as $j) {
-            $aturan["biaya_tambahan.{$j}"] = ['nullable', 'integer', 'min:0'];
+            $aturan["biaya_tambahan.{$j}"] = ['nullable', 'integer', 'min:0', $maks];
             $aturan["keterangan_tambahan.{$j}"] = [Rule::requiredIf(fn () => (int) $this->input("biaya_tambahan.{$j}") > 0), 'nullable', 'string', 'max:255'];
         }
 
@@ -93,12 +94,17 @@ class PengembalianRequest extends ApiRequest
 
     public function messages(): array
     {
-        $pesan = ['disetujui_penyewa.accepted' => 'Penyewa harus menyetujui hasil pemeriksaan'];
+        $batas = 'Rp '.number_format((int) config('rental.maks_nominal_admin'), 0, ',', '.');
+        $pesan = [
+            'disetujui_penyewa.accepted' => 'Penyewa harus menyetujui hasil pemeriksaan',
+            'biaya_kekurangan_bbm.max' => "Biaya kekurangan BBM maksimal {$batas}",
+        ];
         foreach (self::BAGIAN as $b) {
             $nama = str_replace('_', ' ', $b);
             $pesan["kondisi.{$b}.required"] = "Kondisi bagian {$nama} wajib diisi";
             $pesan["kondisi.{$b}.in"] = "Kondisi bagian {$nama} harus salah satu dari: ".implode(', ', self::KONDISI);
             $pesan["biaya.{$b}.required"] = "Biaya perbaikan bagian {$nama} wajib diisi karena kondisinya tidak baik";
+            $pesan["biaya.{$b}.max"] = "Biaya perbaikan bagian {$nama} maksimal {$batas}";
             $pesan["keterangan.{$b}.required"] = "Catatan kerusakan bagian {$nama} wajib diisi karena kondisinya tidak baik";
             $pesan["foto.{$b}.required"] = "Foto bagian {$nama} wajib diunggah karena kondisinya tidak baik";
             $pesan["foto.{$b}.image"] = "Foto bagian {$nama} harus berupa gambar";
@@ -107,6 +113,7 @@ class PengembalianRequest extends ApiRequest
 
         foreach (self::JENIS_TAMBAHAN as $j) {
             $pesan["keterangan_tambahan.{$j}.required"] = 'Catatan biaya '.str_replace('_', ' ', $j).' wajib diisi karena biayanya lebih dari 0';
+            $pesan["biaya_tambahan.{$j}.max"] = 'Biaya '.str_replace('_', ' ', $j)." maksimal {$batas}";
         }
 
         return $pesan;

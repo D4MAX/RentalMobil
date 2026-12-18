@@ -4,6 +4,7 @@ namespace App\Exceptions;
 
 use Exception;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 /** Galat bisnis dengan format {message, code, errors?} (Spek API bagian 1 dan 15). */
 class ApiException extends Exception
@@ -21,6 +22,17 @@ class ApiException extends Exception
     public static function tidakDitemukan(string $apa): self
     {
         return new self("{$apa} tidak ditemukan", 'TIDAK_DITEMUKAN', 404);
+    }
+
+    /** 4xx adalah galat pengguna yang sudah ditangani: warning tanpa stacktrace. 5xx tetap ERROR lewat logging bawaan. */
+    public function report(): bool
+    {
+        if ($this->status >= 500) {
+            return false; // false: Laravel melanjutkan logging bawaan (ERROR dengan stacktrace)
+        }
+        Log::warning($this->getMessage(), ['code' => $this->kode, 'status' => $this->status]);
+
+        return true;
     }
 
     public function render(): JsonResponse

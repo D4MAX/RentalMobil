@@ -228,7 +228,7 @@ class PemesananTest extends TestCase
         $t->update(['harga_sopir_per_hari' => 10000000000]);
 
         $this->pesan($this->sopir($t))->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS')
-            ->assertJsonPath('message', 'Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000. Tarif tipe ini tidak wajar, hubungi admin');
+            ->assertJsonPath('message', 'Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000, hubungi admin');
         $this->assertSame(0, Pemesanan::count());
         $this->assertSame([], app(PembayaranGateway::class)->transaksiDibuat, 'Midtrans tidak dipanggil');
 

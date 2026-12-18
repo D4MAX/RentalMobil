@@ -47,9 +47,9 @@ class ServisAdminController extends Controller
         $d = $request->validate([
             'komponen' => ['required', 'array', 'min:1'],
             'komponen.*' => ['required', 'string', 'max:255'],
-            'biaya_bengkel' => ['required', 'integer', 'min:0'],
+            'biaya_bengkel' => ['required', 'integer', 'min:0', 'max:'.config('rental.maks_nominal_admin')],
             'km_saat_ini' => ['required', 'integer', 'min:0'],
-        ]);
+        ], ['biaya_bengkel.max' => 'Biaya bengkel maksimal Rp '.number_format((int) config('rental.maks_nominal_admin'), 0, ',', '.')]);
 
         return response()->json(['data' => $this->servis->selesai($request->user(), $id, $d)]);
     }

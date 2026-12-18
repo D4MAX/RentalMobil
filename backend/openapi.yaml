@@ -690,7 +690,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                message: Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000. Tarif tipe ini tidak wajar, hubungi admin
+                message: Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000. hubungi admin
                 code: TOTAL_MELEBIHI_BATAS
         "502":
           description: Gateway pembayaran gagal
@@ -859,6 +859,15 @@ paths:
               example:
                 message: Pembayaran tidak diterima dalam 1 jam
                 code: PEMBAYARAN_KEDALUWARSA
+        "422":
+          description: "TOTAL_MELEBIHI_BATAS: total_biaya pesanan melebihi RENTAL_MAKS_TOTAL_BIAYA; Midtrans tidak dipanggil, percobaan ditandai gagal"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 200.000.000.000 melebihi batas Rp 300.000.000, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
   /api/v1/pemesanan/{id}/perpanjang:
     post:
       tags:
@@ -929,7 +938,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                message: Total biaya Rp 600.000 melebihi batas Rp 500.000. Tarif tipe ini tidak wajar, hubungi admin
+                message: Total biaya Rp 600.000 melebihi batas Rp 500.000. hubungi admin
                 code: TOTAL_MELEBIHI_BATAS
         "502":
           description: Gateway pembayaran gagal (percobaan ditandai gagal, pesanan tidak berubah)
@@ -986,6 +995,15 @@ paths:
               example:
                 message: Tidak ada perpanjangan yang menunggu pembayaran
                 code: STATUS_TIDAK_VALID
+        "422":
+          description: "TOTAL_MELEBIHI_BATAS: jumlah perpanjangan melebihi RENTAL_MAKS_TOTAL_BIAYA; percobaan ditandai gagal"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 600.000 melebihi batas Rp 500.000, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
         "502":
           description: Gateway pembayaran gagal
           content:
@@ -1535,7 +1553,14 @@ paths:
                 message: Endpoint ini hanya menerima multipart/form-data
                 code: FORMAT_TIDAK_DIDUKUNG
         "422":
-          $ref: "#/components/responses/Validation"
+          description: "Validasi (VALIDASI_GAGAL; biaya[bagian], biaya_tambahan[jenis], biaya_kekurangan_bbm maks RENTAL_MAKS_NOMINAL_ADMIN, bawaan 100.000.000), atau TOTAL_MELEBIHI_BATAS bila total tagihan tambahan melebihi RENTAL_MAKS_TOTAL_BIAYA (tidak ada yang disimpan)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 400.000.000 melebihi batas Rp 300.000.000, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
   /api/v1/admin/pemesanan/{id}/pengembalian/preview:
     post:
       tags:
@@ -1591,7 +1616,14 @@ paths:
                 message: Endpoint ini hanya menerima multipart/form-data
                 code: FORMAT_TIDAK_DIDUKUNG
         "422":
-          $ref: "#/components/responses/Validation"
+          description: "Validasi (VALIDASI_GAGAL; biaya[bagian], biaya_tambahan[jenis], biaya_kekurangan_bbm maks RENTAL_MAKS_NOMINAL_ADMIN, bawaan 100.000.000), atau TOTAL_MELEBIHI_BATAS bila total tagihan tambahan melebihi RENTAL_MAKS_TOTAL_BIAYA (tidak ada yang disimpan)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 400.000.000 melebihi batas Rp 300.000.000, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
   /api/v1/admin/pemesanan/{id}/setujui-pembatalan:
     post:
       tags:
@@ -2477,6 +2509,8 @@ paths:
                   biaya_ditanggung_perusahaan: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Validation"
   /api/v1/admin/servis/{id}/batal:
     post:
       tags:
@@ -3249,6 +3283,7 @@ components:
           description: Wajib untuk lepas_kunci
         biaya_kekurangan_bbm:
           type: integer
+          maximum: 100000000
           example: 0
           description: Wajib untuk lepas_kunci
         kebersihan:
@@ -3341,34 +3376,42 @@ components:
           description: "Wajib. Bagian interior."
         biaya[depan]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian depan. Wajib bila kondisi[depan] bukan baik; diabaikan bila baik."
         biaya[belakang]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian belakang. Wajib bila kondisi[belakang] bukan baik; diabaikan bila baik."
         biaya[sisi_kiri]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian sisi kiri. Wajib bila kondisi[sisi_kiri] bukan baik; diabaikan bila baik."
         biaya[sisi_kanan]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian sisi kanan. Wajib bila kondisi[sisi_kanan] bukan baik; diabaikan bila baik."
         biaya[atap]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian atap. Wajib bila kondisi[atap] bukan baik; diabaikan bila baik."
         biaya[kaca_lampu]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian kaca lampu. Wajib bila kondisi[kaca_lampu] bukan baik; diabaikan bila baik."
         biaya[ban_velg]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian ban velg. Wajib bila kondisi[ban_velg] bukan baik; diabaikan bila baik."
         biaya[interior]:
           type: integer
+          maximum: 100000000
           example: 0
           description: "Biaya perbaikan bagian interior. Wajib bila kondisi[interior] bukan baik; diabaikan bila baik."
         keterangan[depan]:
@@ -3429,15 +3472,19 @@ components:
           description: "Foto bagian interior. Wajib bila kondisi[interior] bukan baik (tidak diminta di preview). Gambar, maks 5 MB, satu berkas per bagian. Tersimpan di penyimpanan privat dan terkait ke bagiannya."
         biaya_tambahan[cuci]:
           type: integer
+          maximum: 100000000
           description: "Nominal rupiah untuk cuci. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
         biaya_tambahan[kelengkapan_hilang]:
           type: integer
+          maximum: 100000000
           description: "Nominal rupiah untuk kelengkapan hilang. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
         biaya_tambahan[biaya_antar]:
           type: integer
+          maximum: 100000000
           description: "Nominal rupiah untuk biaya antar. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
         biaya_tambahan[lainnya]:
           type: integer
+          maximum: 100000000
           description: "Nominal rupiah untuk lainnya. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
         keterangan_tambahan[cuci]:
           type: string
@@ -3709,6 +3756,8 @@ components:
         biaya_bengkel:
           type: integer
           minimum: 0
+          maximum: 100000000
+          description: "Maksimal RENTAL_MAKS_NOMINAL_ADMIN (bawaan 100.000.000)"
           example: 850000
         km_saat_ini:
           type: integer

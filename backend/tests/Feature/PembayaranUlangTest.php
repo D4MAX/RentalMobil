@@ -43,6 +43,18 @@ class PembayaranUlangTest extends TestCase
         $this->assertStringStartsWith($p->nomor.'-3-', app(PembayaranGateway::class)->transaksiDibuat[1]['orderId']);
     }
 
+    public function test_total_lama_di_atas_batas_ditolak_422_sebelum_midtrans_dan_pesanan_tetap_menunggu(): void
+    {
+        [$budi, $token] = $this->buatPelanggan();
+        $p = $this->buatPesanan($budi, $this->buatTipe(), ['total_biaya' => 200000000000]); // pesanan lama dari tarif tidak wajar
+
+        $this->bayar($p->id_pemesanan, $token)->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS')
+            ->assertJsonPath('message', 'Total biaya Rp 200.000.000.000 melebihi batas Rp 300.000.000, hubungi admin');
+        $this->assertSame([], app(PembayaranGateway::class)->transaksiDibuat, 'Midtrans tidak dipanggil');
+        $this->assertSame(['menunggu', 'gagal'], Pembayaran::orderBy('id_pembayaran')->pluck('status')->all());
+        $this->assertSame('menunggu_pembayaran', $p->fresh()->status);
+    }
+
     public function test_lewat_batas_atau_sudah_dibatalkan_karena_kedaluwarsa_ditolak(): void
     {
         [$budi, $token] = $this->buatPelanggan();

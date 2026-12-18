@@ -142,6 +142,17 @@ class PerpanjangSewaTest extends TestCase
         $this->assertSame([], app(PembayaranGateway::class)->transaksiDibuat);
     }
 
+    public function test_bayar_ulang_perpanjangan_di_atas_batas_ditolak_422_lewat_pengaman_pusat(): void
+    {
+        [$p, $token] = $this->berjalan();
+        $this->ajukan($p->id_pemesanan, $token, 2)->assertCreated(); // 600000, masih di bawah batas
+        config(['rental.maks_total_biaya' => 500000]);
+
+        $this->api($token, "{$p->id_pemesanan}/perpanjang/pembayaran")->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS');
+        $this->assertCount(1, app(PembayaranGateway::class)->transaksiDibuat, 'Percobaan kedua tidak sampai ke Midtrans');
+        $this->assertSame(['menunggu', 'gagal'], Pembayaran::where('jenis', 'perpanjangan')->orderBy('id_pembayaran')->pluck('status')->all());
+    }
+
     public function test_gateway_gagal_menandai_percobaan_gagal(): void
     {
         [$p, $token] = $this->berjalan();

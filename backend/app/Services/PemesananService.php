@@ -12,6 +12,7 @@ use App\Models\Pengaturan;
 use App\Models\Review;
 use App\Models\TipeKendaraan;
 use App\Services\Pembayaran\PembayaranGateway;
+use App\Services\Pembayaran\TransaksiPembayaran;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -128,7 +129,7 @@ class PemesananService
         } catch (Throwable $e) {
             report($e);
             $this->batalkanOtomatis($pemesanan->id_pemesanan, 'pembayaran_gagal', 'Pesanan dibatalkan: tagihan pembayaran gagal dibuat');
-            throw new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
+            throw $e instanceof ApiException ? $e : new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
         }
 
         return [
@@ -180,7 +181,7 @@ class PemesananService
         } catch (Throwable $e) {
             report($e);
             $bayar->update(['status' => 'gagal']); // pesanan tetap menunggu; user boleh mencoba lagi
-            throw new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
+            throw $e instanceof ApiException ? $e : new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
         }
 
         return [
@@ -280,13 +281,11 @@ class PemesananService
     {
         $menit = config('rental.batas_bayar_menit');
         try {
-            $transaksi = $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
-                'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
-            ], $menit);
+            $transaksi = $this->tagihMidtrans($akun, $pelanggan, $bayar, $menit);
         } catch (Throwable $e) {
             report($e);
             $bayar->update(['status' => 'gagal']);
-            throw new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
+            throw $e instanceof ApiException ? $e : new ApiException('Tagihan pembayaran gagal dibuat, coba lagi', 'PEMBAYARAN_GAGAL', 502);
         }
 
         return [
@@ -475,18 +474,29 @@ class PemesananService
         // Token berakhir bersamaan dengan batas_pembayaran pesanan
         $sisaMenit = max(1, (int) ceil(now()->diffInSeconds($pemesanan->batas_pembayaran, false) / 60));
 
-        return $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
-            'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
-        ], $sisaMenit);
+        return $this->tagihMidtrans($akun, $pelanggan, $bayar, $sisaMenit);
     }
 
-    /** Total di atas batas wajar ditolak 422 sebelum pesanan disimpan dan sebelum Midtrans dipanggil (bukan 502). */
-    private function periksaBatasBiaya(int $total): void
+    /**
+     * Satu-satunya jalan ke Snap (pesan baru, bayar ulang, perpanjang, bayar ulang perpanjangan). Pengaman terakhir:
+     * gross_amount di atas maks_total_biaya ditolak 422 sebelum Midtrans dipanggil, bukan dijawab Midtrans lalu jadi 502.
+     */
+    private function tagihMidtrans(Akun $akun, Pelanggan $pelanggan, Pembayaran $bayar, int $menit): TransaksiPembayaran
+    {
+        $this->periksaBatasBiaya((int) $bayar->jumlah);
+
+        return $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
+            'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
+        ], $menit);
+    }
+
+    /** Total di atas batas wajar ditolak 422 sebelum pesanan disimpan dan sebelum Midtrans dipanggil (bukan 502). Dipakai juga oleh pengembalian. */
+    public static function periksaBatasBiaya(int $total): void
     {
         $maks = (int) config('rental.maks_total_biaya');
         if ($total > $maks) {
             throw new ApiException('Total biaya Rp '.number_format($total, 0, ',', '.').' melebihi batas Rp '
-                .number_format($maks, 0, ',', '.').'. Tarif tipe ini tidak wajar, hubungi admin', 'TOTAL_MELEBIHI_BATAS', 422);
+                .number_format($maks, 0, ',', '.').', hubungi admin', 'TOTAL_MELEBIHI_BATAS', 422);
         }
     }
 

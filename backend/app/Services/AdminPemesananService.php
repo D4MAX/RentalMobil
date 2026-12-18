@@ -164,6 +164,7 @@ class AdminPemesananService
         $kerusakan = (int) collect($d['kondisi'])->where('kondisi', '!=', 'baik')->sum(fn ($k) => (int) ($k['biaya'] ?? 0));
         $lain = (int) collect($d['biaya_tambahan'] ?? [])->sum(fn ($b) => (int) $b['nominal']);
         $tagihan = $denda + $bbm + $kerusakan + $lain;
+        PemesananService::periksaBatasBiaya($tagihan); // preview dan simpan: tiap isian sudah dibatasi, totalnya juga
 
         return [
             'biaya_sewa' => (int) $p->total_biaya,

@@ -212,6 +212,42 @@ class AdminPengembalianTest extends TestCase
         $this->assertDatabaseMissing('log_aktivitas', ['aksi' => 'Pesanan diselesaikan (pengembalian dan pemeriksaan)']);
     }
 
+    public function test_nominal_admin_di_atas_batas_ditolak_422_dengan_pesan_indonesia(): void
+    {
+        $p = $this->berjalan();
+        $url = self::API."/{$p->id_pemesanan}/pengembalian/preview";
+
+        $kondisi = $this->semuaBaik();
+        $kondisi[0] = ['bagian' => 'depan', 'kondisi' => 'rusak', 'biaya' => 100000001, 'keterangan' => 'Ganti bemper'];
+        $this->kirim($url, $this->bodyTanpaTagihan(['kondisi' => $kondisi, 'biaya_kekurangan_bbm' => 100000001,
+            'biaya_tambahan' => [['jenis' => 'biaya_antar', 'nominal' => 100000001, 'keterangan' => 'Luar kota']]]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors', [
+                'biaya_kekurangan_bbm' => ['Biaya kekurangan BBM maksimal Rp 100.000.000'],
+                'biaya.depan' => ['Biaya perbaikan bagian depan maksimal Rp 100.000.000'],
+                'biaya_tambahan.biaya_antar' => ['Biaya biaya antar maksimal Rp 100.000.000'],
+            ]);
+
+        // Tepat di batas lolos validasi
+        $kondisi[0]['biaya'] = 100000000;
+        $this->kirim($url, $this->bodyTanpaTagihan(['kondisi' => $kondisi]))->assertOk()->assertJsonPath('data.ringkasan.biaya_kerusakan', 100000000);
+    }
+
+    public function test_total_tagihan_tambahan_di_atas_batas_ditolak_422_tanpa_menyimpan(): void
+    {
+        $p = $this->berjalan();
+        $kondisi = $this->semuaBaik();
+        foreach ([0, 1, 2, 3] as $i) {
+            $kondisi[$i] = ['bagian' => $kondisi[$i]['bagian'], 'kondisi' => 'rusak', 'biaya' => 100000000, 'keterangan' => 'Rusak berat'];
+        }
+        $body = $this->bodyTanpaTagihan(['kondisi' => $kondisi]); // 400 juta > 300 juta
+
+        $this->kirim(self::API."/{$p->id_pemesanan}/pengembalian/preview", $body)->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS');
+        $this->kirim(self::API."/{$p->id_pemesanan}/pengembalian", $body)->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS');
+        $this->assertSame('berjalan', $p->fresh()->status);
+        $this->assertSame(0, Pengembalian::count() + Pembayaran::where('jenis', 'tambahan')->count());
+    }
+
     public function test_preview_biaya_lain_tepat_waktu_dan_pengembalian_lebih_awal(): void
     {
         $p = $this->berjalan();

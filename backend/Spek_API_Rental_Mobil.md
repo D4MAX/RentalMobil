@@ -208,7 +208,7 @@ Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditamp
 
 ### POST `/pemesanan/{id}/pembayaran`
 Mengembalikan `snap_token` baru untuk pesanan `menunggu_pembayaran` yang belum lewat `batas_pembayaran` (tombol Bayar sekarang).
-- **200:** `{"data": {"snap_token": "...", "batas_pembayaran": "..."}}`. **409** `PEMBAYARAN_KEDALUWARSA` jika sudah lewat.
+- **200:** `{"data": {"snap_token": "...", "batas_pembayaran": "..."}}`. **409** `PEMBAYARAN_KEDALUWARSA` jika sudah lewat. **422** `TOTAL_MELEBIHI_BATAS` bila `total_biaya` pesanan (mis. pesanan lama dari tarif tidak wajar) melebihi `maks_total_biaya`: Midtrans tidak dipanggil, percobaan ditandai `gagal`, pesanan tetap menunggu sampai kedaluwarsa.
 
 ### POST `/pemesanan/{id}/perpanjang`
 Perpanjang sewa: menambah durasi pada **pesanan yang sama**. Body: `tambah_hari` (bilangan bulat, 1 sampai `config('rental.maks_perpanjang_hari')`, bawaan 7; env `RENTAL_MAKS_PERPANJANG_HARI`; di luar itu 422).
@@ -217,10 +217,11 @@ Perpanjang sewa: menambah durasi pada **pesanan yang sama**. Body: `tambah_hari`
 - Biaya = tarif harian pesanan x `tambah_hari`. Tarif harian = `total_biaya / durasi` (tarif saat pesanan dibuat; `durasi` dan `total_biaya` ikut bertambah tiap perpanjangan, jadi tarifnya tetap).
 - Membuat pembayaran `jenis = perpanjangan`, `status = menunggu`, kolom `tambah_hari`, `order_id` mengikuti pola `PSN-0015-{urut}-{acak}` (urutan dihitung bersama pembayaran sewa). Masa berlaku token = `batas_bayar_menit` (60 menit) sejak dibuat; sesudahnya perpanjangan itu tidak lagi dianggap menunggu.
 - **201:** `{"data": {"tambah_hari": 2, "jumlah": 600000, "tgl_kembali_baru": "2026-12-16", "batas_pembayaran": "...", "midtrans": {"snap_token": "...", "kode_pembayaran": "PSN-0015-2"}}}`. **422** `TOTAL_MELEBIHI_BATAS` bila tarif harian x `tambah_hari` melebihi `maks_total_biaya` (tanpa tagihan, Midtrans tidak dipanggil). **502** `PEMBAYARAN_GAGAL` bila Midtrans gagal (percobaan ditandai `gagal`, pesanan tidak berubah).
+- **Pengaman pusat:** semua tagihan Midtrans (pesan baru, bayar ulang, perpanjang, bayar ulang perpanjangan) lewat satu titik di `PemesananService` yang menolak `gross_amount` di atas `maks_total_biaya` dengan **422** `TOTAL_MELEBIHI_BATAS` sebelum Snap dipanggil. Tagihan tambahan tidak lewat Midtrans (tunai atau transfer), jadi dibatasi di input pengembalian.
 - Pesanan baru berubah saat webhook `settlement`/`capture` (lihat bagian webhook). Selama ada perpanjangan menunggu: perpanjangan baru ditolak, dan penyelesaian/pengembalian oleh admin ditolak **409** `PERPANJANGAN_MENUNGGU`. Pembatalan dan pengajuan pembatalan memang hanya untuk status `menunggu_pembayaran` dan `dikonfirmasi`, jadi tidak pernah berlaku pada pesanan berjalan.
 
 ### POST `/pemesanan/{id}/perpanjang/pembayaran`
-Bayar ulang bila token kedaluwarsa atau popup ditutup: snap token baru (percobaan pembayaran baru dengan `order_id` baru, `tambah_hari` dan `jumlah` sama) untuk perpanjangan yang masih menunggu. **200** dengan bentuk data sama seperti di atas; **409** `STATUS_TIDAK_VALID` bila tidak ada perpanjangan menunggu. Token mana pun yang dibayar dikenali; percobaan lainnya menjadi `gagal`.
+Bayar ulang bila token kedaluwarsa atau popup ditutup: snap token baru (percobaan pembayaran baru dengan `order_id` baru, `tambah_hari` dan `jumlah` sama) untuk perpanjangan yang masih menunggu. **200** dengan bentuk data sama seperti di atas; **409** `STATUS_TIDAK_VALID` bila tidak ada perpanjangan menunggu. **422** `TOTAL_MELEBIHI_BATAS` bila `jumlah` melebihi `maks_total_biaya` (percobaan ditandai `gagal`). Token mana pun yang dibayar dikenali; percobaan lainnya menjadi `gagal`.
 
 ### POST `/pemesanan/{id}/batalkan`
 Hanya status `menunggu_pembayaran` (belum ada uang). Body kosong (konfirmasi "yakin?" di tampilan).
@@ -385,10 +386,10 @@ Menyelesaikan pesanan. Status harus `berjalan`. **Hanya `multipart/form-data`** 
 |---|---|
 | `tgl_kembali`, `jam_kembali` | wajib (tanggal dan jam aktual) |
 | `kondisi[<bagian>]` | wajib untuk ke-8 bagian (`depan`, `belakang`, `sisi_kiri`, `sisi_kanan`, `atap`, `kaca_lampu`, `ban_velg`, `interior`); nilai `baik`, `lecet`, `penyok`, `retak`, `rusak` |
-| `biaya[<bagian>]` | bulat; wajib jika `kondisi[<bagian>]` bukan `baik`, diabaikan jika `baik` |
+| `biaya[<bagian>]` | bulat 0 sampai `config('rental.maks_nominal_admin')` (bawaan 100.000.000; env `RENTAL_MAKS_NOMINAL_ADMIN`); wajib jika `kondisi[<bagian>]` bukan `baik`, diabaikan jika `baik`. Di atas batas **422** "Biaya perbaikan bagian depan maksimal Rp 100.000.000" |
 | `keterangan[<bagian>]` | wajib jika `kondisi[<bagian>]` bukan `baik` (catatan kerusakan masuk tagihan tambahan); maks 255 karakter |
 | `foto[<bagian>]` | satu foto per bagian; wajib jika `kondisi[<bagian>]` bukan `baik`; opsional untuk bagian baik. Disimpan privat dan terkait ke bagiannya, sehingga terlihat bagian mana yang perlu diservis |
-| `biaya_tambahan[<jenis>]` | opsional, nominal per jenis: `cuci`, `kelengkapan_hilang`, `biaya_antar`, `lainnya` (kosong atau 0 = tidak ada; satu isian per jenis). Tol dan parkir tidak dicatat: pada sewa dengan sopir dibayar langsung oleh penyewa saat perjalanan |
+| `biaya_tambahan[<jenis>]` | opsional, nominal per jenis (maks `maks_nominal_admin`, di atasnya **422** "Biaya biaya antar maksimal Rp 100.000.000"): `cuci`, `kelengkapan_hilang`, `biaya_antar`, `lainnya` (kosong atau 0 = tidak ada; satu isian per jenis). Tol dan parkir tidak dicatat: pada sewa dengan sopir dibayar langsung oleh penyewa saat perjalanan |
 | `keterangan_tambahan[<jenis>]` | wajib jika `biaya_tambahan[<jenis>]` lebih dari 0; maks 255 karakter |
 | `disetujui_penyewa` | wajib `true` |
 | `catatan_admin` | opsional |
@@ -396,7 +397,9 @@ Menyelesaikan pesanan. Status harus `berjalan`. **Hanya `multipart/form-data`** 
 | `unit_perlu_servis` | boolean; jika `true`, wajib `servis[tingkat]` dan `servis[keperluan]` |
 | **Khusus `lepas_kunci`** | |
 | `odometer_akhir` | wajib, tidak boleh lebih kecil dari odometer awal (km unit saat serah terima); memperbarui `km_terakhir` unit |
-| `bbm_akhir`, `biaya_kekurangan_bbm`, `kebersihan` | wajib |
+| `bbm_akhir`, `biaya_kekurangan_bbm`, `kebersihan` | wajib; `biaya_kekurangan_bbm` maks `maks_nominal_admin` (**422** "Biaya kekurangan BBM maksimal Rp 100.000.000") |
+
+Total tagihan tambahan (denda + BBM + kerusakan + biaya tambahan) melebihi `maks_total_biaya` dijawab **422** `TOTAL_MELEBIHI_BATAS`, baik di preview maupun saat menyimpan (tidak ada yang disimpan).
 
 **200:**
 ```json
@@ -452,7 +455,7 @@ Pengingat berkala per unit. **200:** daftar `unit` (tiap unit memuat `tipe_id` d
 - **422** `km_saat_ini` lebih kecil dari sebelumnya.
 
 ### POST `/admin/servis/{id}/selesai`
-Body `multipart/form-data` (seperti `POST /admin/servis`; tidak ada field file): `komponen[]` (ulangi field untuk tiap komponen, minimal satu, terbaca sebagai array string), `biaya_bengkel` (wajib, bilangan bulat >= 0), `km_saat_ini` (wajib, tidak boleh lebih kecil).
+Body `multipart/form-data` (seperti `POST /admin/servis`; tidak ada field file): `komponen[]` (ulangi field untuk tiap komponen, minimal satu, terbaca sebagai array string), `biaya_bengkel` (wajib, bilangan bulat 0 sampai `maks_nominal_admin`, bawaan 100.000.000; di atasnya **422** "Biaya bengkel maksimal Rp 100.000.000"), `km_saat_ini` (wajib, tidak boleh lebih kecil).
 ```
 komponen[]: Oli mesin dan filter
 komponen[]: Rem
@@ -552,7 +555,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | `EMAIL_BELUM_TERVERIFIKASI` | 403 | akun user belum memverifikasi email |
 | `TOKEN_TIDAK_VALID` | 422 | token verifikasi email atau reset kata sandi salah, email tidak cocok, atau sudah dipakai |
 | `TOKEN_KEDALUWARSA` | 422 | token verifikasi email (10 menit) atau reset kata sandi (60 menit) lewat masa berlaku |
-| `TOTAL_MELEBIHI_BATAS` | 422 | total biaya pesanan atau perpanjangan melebihi `RENTAL_MAKS_TOTAL_BIAYA` (bawaan 300.000.000); ditolak sebelum Midtrans |
+| `TOTAL_MELEBIHI_BATAS` | 422 | total biaya pesanan, bayar ulang, perpanjangan, atau tagihan tambahan pengembalian melebihi `RENTAL_MAKS_TOTAL_BIAYA` (bawaan 300.000.000); ditolak sebelum Midtrans dan sebelum disimpan |
 | `DURASI_MELEBIHI_BATAS` | 422 | durasi pesanan melebihi `maks_durasi` (30 hari) |
 | `AKUN_NONAKTIF` | 403 | akun admin nonaktif |
 | `EMAIL_TIDAK_TERDAFTAR` | 404 | email kirim ulang verifikasi tidak ada |

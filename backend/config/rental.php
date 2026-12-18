@@ -32,6 +32,9 @@ return [
     // (gross_amount Midtrans maks 99.999.999.999; tanpa batas ini tarif tidak wajar berujung 502).
     'maks_tarif_per_hari' => (int) env('RENTAL_MAKS_TARIF_PER_HARI', 10000000),
     'maks_total_biaya' => (int) env('RENTAL_MAKS_TOTAL_BIAYA', 300000000),
+    // Batas tiap nominal yang diinput admin: biaya kerusakan per bagian, biaya tambahan per jenis, kekurangan BBM, biaya bengkel
+    // (RENTAL_MAKS_NOMINAL_ADMIN). Total tagihan tambahan pengembalian tetap dibatasi maks_total_biaya.
+    'maks_nominal_admin' => (int) env('RENTAL_MAKS_NOMINAL_ADMIN', 100000000),
     // Perpanjang sewa: maksimal hari tambahan per permintaan (RENTAL_MAKS_PERPANJANG_HARI)
     'maks_perpanjang_hari' => max(1, (int) env('RENTAL_MAKS_PERPANJANG_HARI', 7)),
 

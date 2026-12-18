@@ -247,6 +247,15 @@ class AdminServisTest extends TestCase
 
     // ---------------------------------------------------------------- selesai dan batal
 
+    public function test_biaya_bengkel_di_atas_batas_ditolak_422(): void
+    {
+        $id = $this->buat($this->bodyServis($this->unit()->id_kendaraan))->json('data.id');
+
+        $this->selesaiForm($id, $this->bodySelesai(['biaya_bengkel' => 100000001]))->assertStatus(422)
+            ->assertJsonPath('errors.biaya_bengkel.0', 'Biaya bengkel maksimal Rp 100.000.000');
+        $this->assertSame('berlangsung', Perawatan::find($id)->status);
+    }
+
     public function test_selesai_menghitung_jadwal_berikutnya_biaya_ditanggung_perusahaan_dan_menyimpan_komponen(): void
     {
         $unit = $this->unit();
