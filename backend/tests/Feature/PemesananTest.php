@@ -11,6 +11,7 @@ use App\Models\Pengaturan;
 use App\Models\TipeKendaraan;
 use App\Services\Pembayaran\PembayaranGateway;
 use App\Services\Pembayaran\PembayaranGatewayPalsu;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -136,7 +137,7 @@ class PemesananTest extends TestCase
             ->assertJsonValidationErrors(['id_tipe', 'jenis_sewa', 'tgl_mulai', 'durasi', 'jam_serah', 'setuju_syarat']);
         $this->pesan($this->kunci($t, ['jam_serah' => '22:00']))->assertStatus(422)->assertJsonValidationErrors('jam_serah');
         $this->pesan($this->kunci($t, ['jam_serah' => '06:59']))->assertStatus(422)->assertJsonValidationErrors('jam_serah');
-        $this->pesan($this->kunci($t, ['tgl_mulai' => now()->toDateString()]))->assertStatus(422)->assertJsonValidationErrors('tgl_mulai');
+        $this->pesan($this->kunci($t, ['tgl_mulai' => now()->subDay()->toDateString()]))->assertStatus(422)->assertJsonValidationErrors('tgl_mulai');
         $this->pesan($this->kunci($t, ['durasi' => 31]))->assertStatus(422)->assertJsonValidationErrors('durasi');
         $this->pesan($this->kunci($t, ['transmisi' => null]))->assertStatus(422)->assertJsonValidationErrors('transmisi');
         $this->pesan($this->kunci($t, ['setuju_syarat_jaminan' => false]))->assertStatus(422)->assertJsonValidationErrors('setuju_syarat_jaminan');
@@ -145,6 +146,35 @@ class PemesananTest extends TestCase
         // Sopir boleh jam bebas (05:30 sudah dipakai di helper) dan tidak butuh jaminan
         $this->pesan($this->sopir($t))->assertCreated();
         $this->assertSame(1, Pemesanan::count(), 'Validasi gagal tidak boleh meninggalkan pesanan');
+    }
+
+    public function test_mulai_hari_ini_boleh_bila_jam_serah_setelah_jam_sekarang_wib(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-14 10:00:00', 'Asia/Jakarta'));
+        $t = $this->tipe(3);
+        $hariIni = '2026-11-14';
+        $pesanJam = 'Jam serah hari ini harus lebih lambat dari jam sekarang';
+
+        // Jam serah sudah lewat atau tepat sekarang: ditolak (lepas kunci dan dengan sopir)
+        foreach (['09:59', '10:00'] as $jam) {
+            $this->pesan($this->kunci($t, ['tgl_mulai' => $hariIni, 'jam_serah' => $jam]))->assertStatus(422)
+                ->assertJsonPath('errors.jam_serah.0', $pesanJam);
+        }
+        $this->pesan($this->sopir($t, ['tgl_mulai' => $hariIni, 'jam_serah' => '05:30']))->assertStatus(422)
+            ->assertJsonPath('errors.jam_serah.0', $pesanJam);
+
+        // Kemarin tetap ditolak
+        $this->pesan($this->kunci($t, ['tgl_mulai' => '2026-11-13', 'jam_serah' => '12:00']))->assertStatus(422)
+            ->assertJsonPath('errors.tgl_mulai.0', 'Tanggal mulai paling cepat hari ini');
+        $this->assertSame(0, Pemesanan::count());
+
+        // Hari ini dengan jam serah masa depan: lolos
+        $this->pesan($this->kunci($t, ['tgl_mulai' => $hariIni, 'jam_serah' => '10:01']))->assertCreated()
+            ->assertJsonPath('data.tgl_mulai', $hariIni)->assertJsonPath('data.tgl_kembali', '2026-11-16');
+
+        // Besok: jam tidak dibatasi jam sekarang
+        [, $token2] = $this->buatPelanggan('sari@mail.test', 'Kota Malang');
+        $this->pesan($this->sopir($t, ['tgl_mulai' => '2026-11-15', 'jam_serah' => '05:30']), $token2)->assertCreated();
     }
 
     public function test_tipe_tanpa_tarif_untuk_pilihan_itu_ditolak_422(): void

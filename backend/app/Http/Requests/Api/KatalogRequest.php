@@ -22,7 +22,7 @@ class KatalogRequest extends ApiRequest
         return [
             'tgl_mulai' => [
                 $wajib, 'date_format:Y-m-d',
-                'after_or_equal:'.now()->addDay()->toDateString(),
+                'after_or_equal:'.now()->toDateString(), // sama dengan PemesananRequest: paling cepat hari ini (WIB)
                 'before_or_equal:'.now()->addDays(config('rental.maks_hari_ke_depan'))->toDateString(),
             ],
             'durasi' => [$wajib, 'integer', 'min:1', 'max:'.config('rental.maks_durasi')],
@@ -38,7 +38,7 @@ class KatalogRequest extends ApiRequest
         return [
             'tgl_mulai.required' => 'Tanggal mulai wajib diisi',
             'tgl_mulai.date_format' => 'Format tanggal mulai harus YYYY-MM-DD',
-            'tgl_mulai.after_or_equal' => 'Tanggal mulai paling cepat besok',
+            'tgl_mulai.after_or_equal' => 'Tanggal mulai paling cepat hari ini',
             'tgl_mulai.before_or_equal' => "Tanggal mulai paling lambat {$maks} hari dari sekarang",
             'durasi.required' => 'Durasi sewa wajib diisi',
             'durasi.integer' => 'Durasi sewa harus berupa bilangan bulat',

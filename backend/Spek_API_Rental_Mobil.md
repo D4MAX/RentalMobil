@@ -125,7 +125,7 @@ Daftar tipe yang tersedia pada tanggal yang dipilih.
 
 | Query | Aturan |
 |---|---|
-| `tgl_mulai` | wajib, paling cepat besok, paling jauh 30 hari dari hari ini |
+| `tgl_mulai` | wajib, paling cepat hari ini (tanggal WIB), paling jauh 30 hari dari hari ini. Sebelum hari ini: 422 "Tanggal mulai paling cepat hari ini" |
 | `durasi` | wajib, 1 sampai 30 |
 | `kursi` | opsional, angka (cocok persis) atau `any` untuk semua |
 | `transmisi` | opsional: `manual`, `matic`, atau `any` untuk semua. Tipe tampil bila punya minimal satu unit tersedia dengan transmisi itu. |
@@ -155,10 +155,10 @@ Membuat pesanan berstatus `menunggu_pembayaran` dan transaksi Midtrans.
 |---|---|
 | `id_tipe` | wajib |
 | `jenis_sewa` | wajib, `dengan_sopir` atau `lepas_kunci` |
-| `tgl_mulai` | wajib, paling cepat besok, paling jauh 30 hari |
+| `tgl_mulai` | wajib, paling cepat hari ini (tanggal WIB, zona aplikasi Asia/Jakarta), paling jauh 30 hari. Sebelum hari ini: 422 "Tanggal mulai paling cepat hari ini" |
 | `durasi` | wajib, 1 sampai 30 |
 | `metode_ambil` | wajib untuk `lepas_kunci`: `ambil_di_kantor` atau `diantar`; tidak dipakai untuk `dengan_sopir` |
-| `jam_serah` | wajib. Lepas kunci: jam ambil di kantor atau jam antar, antara 07:00 dan 21:00. Dengan sopir: jam jemput, bebas |
+| `jam_serah` | wajib. Lepas kunci: jam ambil di kantor atau jam antar, antara 07:00 dan 21:00. Dengan sopir: jam jemput, bebas. Bila `tgl_mulai` hari ini (kedua jenis sewa): harus lebih lambat dari jam sekarang WIB, selain itu 422 "Jam serah hari ini harus lebih lambat dari jam sekarang". Untuk tanggal sesudah hari ini tidak ada batasan jam sekarang |
 | `lokasi_jemput` | wajib untuk `dengan_sopir`; untuk `lepas_kunci` wajib hanya jika `diantar` (alamat bebas), kosong jika `ambil_di_kantor` |
 | `catatan` | opsional |
 | `setuju_syarat` | wajib `true` (semua jenis sewa) |

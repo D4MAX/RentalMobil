@@ -508,7 +508,7 @@ paths:
           schema:
             type: string
           example: "2026-12-10"
-          description: Paling cepat besok, paling jauh 30 hari
+          description: Paling cepat hari ini (tanggal WIB), paling jauh 30 hari
         - name: durasi
           in: query
           required: true
@@ -3101,7 +3101,7 @@ components:
           type: string
           example: "2026-12-10"
           format: date
-          description: Paling cepat besok, paling jauh 30 hari dari hari ini
+          description: "Paling cepat hari ini (tanggal WIB), paling jauh 30 hari dari hari ini. Sebelum hari ini: 422 \"Tanggal mulai paling cepat hari ini\""
         durasi:
           type: integer
           example: 3
@@ -3110,7 +3110,7 @@ components:
         jam_serah:
           type: string
           example: 09:00
-          description: "Lepas kunci: 07:00 sampai 21:00. Dengan sopir: bebas"
+          description: "Lepas kunci: 07:00 sampai 21:00. Dengan sopir: bebas. Bila tgl_mulai hari ini, harus lebih lambat dari jam sekarang WIB (422 \"Jam serah hari ini harus lebih lambat dari jam sekarang\")"
         metode_ambil:
           type: string
           enum:

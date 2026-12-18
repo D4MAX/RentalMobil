@@ -233,7 +233,7 @@ class P0Test extends TestCase
         $mulai = now()->addDays(3)->toDateString();
 
         $this->getJson(self::API."/katalog/tipe?tgl_mulai={$mulai}&durasi=1")->assertJsonCount(0, 'data');
-        $this->getJson(self::API.'/katalog/tipe?tgl_mulai='.now()->toDateString().'&durasi=1')->assertStatus(422);
+        $this->getJson(self::API.'/katalog/tipe?tgl_mulai='.now()->subDay()->toDateString().'&durasi=1')->assertStatus(422); // kemarin; hari ini boleh
         $this->getJson(self::API."/katalog/tipe?tgl_mulai={$mulai}&durasi=31")->assertStatus(422);
         $this->getJson(self::API.'/katalog/tipe')->assertStatus(422);
     }
