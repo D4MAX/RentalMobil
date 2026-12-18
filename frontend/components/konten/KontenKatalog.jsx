@@ -17,7 +17,7 @@ export default function KontenKatalog() {
         <Suspense fallback={<FormCariKerangka />}>
           <FormCari />
         </Suspense>
-        <p className="kecil">Tanggal mulai paling cepat besok dan paling jauh 30 hari. Durasi 1 sampai 30 hari.</p>
+        <p className="kecil">Tanggal mulai paling cepat hari ini dan paling jauh 30 hari. Durasi 1 sampai 30 hari.</p>
         <div className="kotak kosong jarak-kecil">
           <div className="ikon" aria-hidden="true">
             📅

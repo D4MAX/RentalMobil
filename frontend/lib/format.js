@@ -41,12 +41,21 @@ export function isoTanggal(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Tanggal hari ini + n hari dalam format YYYY-MM-DD. */
+/** Tanggal hari ini (WIB) + n hari dalam format YYYY-MM-DD. */
 export function tambahHari(n, dari) {
-  const d = dari ? new Date(dari + "T12:00:00") : new Date();
-  d.setHours(12, 0, 0, 0);
+  // tanpa `dari`: "hari ini" menurut Asia/Jakarta, bukan zona perangkat atau UTC
+  const d = new Date((dari || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })) + "T12:00:00");
   d.setDate(d.getDate() + n);
   return isoTanggal(d);
+}
+
+/** Jam WIB sekarang + n menit, "HH:MM" (dibatasi 23:59 agar tidak melompat ke hari berikutnya). */
+export function jamWib(n = 0) {
+  const [h, m] = new Date()
+    .toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .split(":");
+  const t = Math.min(+h * 60 + +m + n, 23 * 60 + 59);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
 export function inisial(nama) {

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { nextAman } from "@/lib/api";
+import { nextAman, tujuanSetelahLogin } from "@/lib/api";
 import { useSesi } from "./SesiProvider";
 
 /**
@@ -50,7 +50,7 @@ function PenjagaDalam({ akses, children }) {
 }
 
 function alihkan(akses, akun, path, next) {
-  const beranda = (a) => (a.role === "admin" ? "/admin/dashboard" : "/user/riwayat");
+  const beranda = (a) => tujuanSetelahLogin({ user: a });
   if (akses === "user" || akses === "admin") {
     if (!akun) {
       return `/masuk?next=${encodeURIComponent(path + (typeof window !== "undefined" ? window.location.search : ""))}`;

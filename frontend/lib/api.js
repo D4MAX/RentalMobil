@@ -195,7 +195,7 @@ export async function bukaPdf(path, query) {
 
 /** Alamat tujuan setelah login berhasil. */
 export function tujuanSetelahLogin(data) {
-  return data.user.role === "admin" ? "/admin/dashboard" : "/user/riwayat";
+  return data.user.role === "admin" ? "/admin/dashboard" : "/";
 }
 
 /** Alamat ?next= hanya dipakai bila masih di situs ini dan sesuai peran akun. */

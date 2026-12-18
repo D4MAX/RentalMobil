@@ -70,11 +70,11 @@ export function FormCariKerangka() {
   );
 }
 
-// Form pencarian katalog. Tanggal mulai paling cepat besok, paling jauh 30 hari lagi.
+// Form pencarian katalog. Tanggal mulai paling cepat hari ini (WIB), paling jauh 30 hari lagi.
 export default function FormCari() {
   const q = useSearchParams();
   const klien = useKlien(); // tanggal hari ini dihitung di browser
-  const batas = klien ? { min: tambahHari(1), max: tambahHari(30) } : {};
+  const batas = klien ? { min: tambahHari(0), max: tambahHari(30) } : {};
 
   return (
     <form className="kotak pencarian" action="/katalog-hasil" method="get" key={q.toString()}>

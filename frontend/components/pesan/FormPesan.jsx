@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CalendarBlank, MapPin, SteeringWheel, Star } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
-import { inisial, rupiah, tambahHari, tanggal } from "@/lib/format";
+import { inisial, jamWib, rupiah, tambahHari, tanggal } from "@/lib/format";
 import { fotoGaleri } from "@/lib/fotoMobil";
 import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
@@ -65,7 +65,13 @@ function IsiFormPesan() {
   const { sibuk, galat, setGalat, kirim } = useKirim();
 
   const klien = useKlien();
-  const batas = klien ? { min: tambahHari(1), max: tambahHari(30) } : {};
+  const batas = klien ? { min: tambahHari(0), max: tambahHari(30) } : {};
+  // BE menolak jam serah hari ini yang tidak lebih lambat dari jam sekarang (WIB)
+  const hariIni = klien && tgl === batas.min;
+  const jamAwal = jenis === "lepas_kunci" ? "07:00" : undefined;
+  const jamMin = hariIni && jamWib(1) > (jamAwal || "") ? jamWib(1) : jamAwal;
+  const jamMax = jenis === "lepas_kunci" ? "21:00" : undefined;
+  const jamHabis = hariIni && jamMax && jamMin > jamMax;
 
   // detail tipe; diambil ulang (dengan jeda) saat tanggal atau durasi berubah supaya sisa unit akurat
   useEffect(() => {
@@ -399,11 +405,18 @@ function IsiFormPesan() {
               name="jam_serah"
               type="time"
               required
-              min={jenis === "lepas_kunci" ? "07:00" : undefined}
-              max={jenis === "lepas_kunci" ? "21:00" : undefined}
+              min={jamMin}
+              max={jamMax}
               {...tandai(galat, "jam_serah")}
             />
             {jenis === "lepas_kunci" && <p className="hint">Antara 07.00 dan 21.00.</p>}
+            {hariIni && (
+              <p className="hint">
+                {jamHabis
+                  ? "Jam serah terima hari ini sudah lewat. Pilih tanggal mulai lain."
+                  : `Untuk hari ini, jam paling cepat ${jamMin.replace(":", ".")} WIB.`}
+              </p>
+            )}
             <GalatKolom galat={galat} nama="jam_serah" />
           </div>
 

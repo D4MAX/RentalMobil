@@ -8,7 +8,7 @@ import { useKirim } from "@/lib/useKirim";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 import InputSandi from "@/components/akun/InputSandi";
 
-// Form login pelanggan dan admin (POST /auth/login). Admin diarahkan ke panel admin, pelanggan ke riwayat.
+// Form login pelanggan dan admin (POST /auth/login). Admin ke dashboard admin, pelanggan ke beranda; ?next= didahulukan.
 export default function FormMasuk() {
   const router = useRouter();
   const q = useSearchParams();

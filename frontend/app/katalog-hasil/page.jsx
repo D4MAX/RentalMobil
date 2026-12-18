@@ -19,7 +19,7 @@ export default function HalamanKatalogHasil() {
       <main className="publik wrap">
         <Suspense fallback={<p className="memuat">Memuat...</p>}>
           <FormCari />
-          <p className="kecil">Tanggal mulai paling cepat besok dan paling jauh 30 hari. Durasi 1 sampai 30 hari.</p>
+          <p className="kecil">Tanggal mulai paling cepat hari ini dan paling jauh 30 hari. Durasi 1 sampai 30 hari.</p>
           <HasilKatalog />
         </Suspense>
       </main>
