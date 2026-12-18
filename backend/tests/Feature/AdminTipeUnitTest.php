@@ -145,6 +145,12 @@ class AdminTipeUnitTest extends TestCase
         // Satu tarif saja sudah cukup
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_per_hari' => null, 'harga_lepas_kunci_matic' => null]))->assertCreated();
 
+        // Tarif per hari maksimal config rental.maks_tarif_per_hari (bawaan 10 juta)
+        foreach (['harga_sopir_per_hari', 'harga_lepas_kunci_manual', 'harga_lepas_kunci_matic'] as $kolom) {
+            $this->panggil('POST', self::TIPE, $this->bodyTipe([$kolom => 10000001]))->assertStatus(422)
+                ->assertJsonPath("errors.{$kolom}.0", 'Tarif maksimal Rp 10.000.000 per hari');
+        }
+
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['bahan_bakar' => 'air']))->assertStatus(422)->assertJsonValidationErrors('bahan_bakar');
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['bahan_bakar' => 'listrik']))->assertStatus(422)->assertJsonValidationErrors('bahan_bakar');
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['kursi' => 'lima']))->assertStatus(422)->assertJsonValidationErrors('kursi');
@@ -159,6 +165,19 @@ class AdminTipeUnitTest extends TestCase
         $this->form(self::TIPE, $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('anim.gif')]])->assertStatus(422)->assertJsonValidationErrors('foto.0');
 
         $this->assertSame(1, TipeKendaraan::count(), 'Hanya yang valid yang tersimpan');
+    }
+
+    public function test_tarif_tidak_wajar_ditolak_saat_ubah_dan_batas_bisa_diatur_lewat_config(): void
+    {
+        $id = $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_per_hari' => 10000000]))->assertCreated()->json('data.id');
+
+        $this->form(self::TIPE."/{$id}", $this->bodyTipe(['harga_lepas_kunci_manual' => 100000000000]))
+            ->assertStatus(422)->assertJsonValidationErrors('harga_lepas_kunci_manual');
+        $this->assertSame(300000, TipeKendaraan::find($id)->harga_lepas_kunci_manual);
+
+        config(['rental.maks_tarif_per_hari' => 500000]);
+        $this->form(self::TIPE."/{$id}", $this->bodyTipe())->assertStatus(422)
+            ->assertJsonPath('errors.harga_sopir_per_hari.0', 'Tarif maksimal Rp 500.000 per hari');
     }
 
     public function test_ubah_tipe_lewat_post_multipart_tanpa_foto_foto_lama_tetap(): void

@@ -53,6 +53,10 @@ class PemesananService
             $tipe = TipeKendaraan::query()->lockForUpdate()->findOrFail($d['id_tipe']);
 
             $tarif = $this->tarifPerHari($tipe, $d);
+            if ($d['durasi'] > config('rental.maks_durasi')) {
+                throw new ApiException('Durasi sewa maksimal '.config('rental.maks_durasi').' hari', 'DURASI_MELEBIHI_BATAS', 422);
+            }
+            $this->periksaBatasBiaya($tarif * $d['durasi']);
 
             // 2. Urutan pemeriksaan menurut spek: tagihan lama, pesanan menunggu, unit, sopir
             $adaTagihan = Pembayaran::query()
@@ -208,6 +212,7 @@ class PemesananService
             TipeKendaraan::query()->lockForUpdate()->findOrFail($pemesanan->id_tipe);
 
             $this->periksaJatahPerpanjangan($pemesanan, $tambahHari);
+            $this->periksaBatasBiaya($pemesanan->tarifPerHari() * $tambahHari);
 
             $bayar = Pembayaran::create([
                 'id_pemesanan' => $id,
@@ -473,6 +478,16 @@ class PemesananService
         return $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
             'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
         ], $sisaMenit);
+    }
+
+    /** Total di atas batas wajar ditolak 422 sebelum pesanan disimpan dan sebelum Midtrans dipanggil (bukan 502). */
+    private function periksaBatasBiaya(int $total): void
+    {
+        $maks = (int) config('rental.maks_total_biaya');
+        if ($total > $maks) {
+            throw new ApiException('Total biaya Rp '.number_format($total, 0, ',', '.').' melebihi batas Rp '
+                .number_format($maks, 0, ',', '.').'. Tarif tipe ini tidak wajar, hubungi admin', 'TOTAL_MELEBIHI_BATAS', 422);
+        }
     }
 
     /** Tarif per hari menurut jenis sewa dan transmisi; kosong berarti tipe tidak melayani jenis itu. */

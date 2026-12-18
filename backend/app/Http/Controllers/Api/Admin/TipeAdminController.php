@@ -74,18 +74,24 @@ class TipeAdminController extends Controller
             }
         }
 
+        $maksTarif = (int) config('rental.maks_tarif_per_hari');
+        $pesanTarif = 'Tarif maksimal Rp '.number_format($maksTarif, 0, ',', '.').' per hari';
+
         $d = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
             'merk' => ['required', 'string', 'max:100'],
             'tahun' => ['required', 'integer', 'between:1990,'.(now()->year + 1)],
             'kursi' => ['required', 'integer', 'min:1', 'max:60'],
             'bahan_bakar' => ['required', 'in:bensin,diesel'],
-            'harga_sopir_per_hari' => ['nullable', 'integer', 'min:1'],
-            'harga_lepas_kunci_manual' => ['nullable', 'integer', 'min:1'],
-            'harga_lepas_kunci_matic' => ['nullable', 'integer', 'min:1'],
+            'harga_sopir_per_hari' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
+            'harga_lepas_kunci_manual' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
+            'harga_lepas_kunci_matic' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'foto' => ['nullable', 'array', 'max:3'],
             'foto.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'], // nullable: kolom foto kosong dari form dianggap tidak dikirim
         ], [
+            'harga_sopir_per_hari.max' => $pesanTarif,
+            'harga_lepas_kunci_manual.max' => $pesanTarif,
+            'harga_lepas_kunci_matic.max' => $pesanTarif,
             'foto.max' => 'Foto maksimal 3 berkas.',
             'foto.*.max' => 'Setiap foto maksimal 2 MB',
             'foto.*.mimes' => 'Foto harus berformat jpg atau png',

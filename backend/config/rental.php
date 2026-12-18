@@ -27,6 +27,11 @@ return [
     'maks_hari_ke_depan' => 30,
     'maks_durasi' => 30,
     'batas_bayar_menit' => 60,
+    // Batas tarif per hari tiap jenis sewa di form tipe (RENTAL_MAKS_TARIF_PER_HARI) dan batas total biaya satu pesanan
+    // (RENTAL_MAKS_TOTAL_BIAYA, bawaan tarif maks x durasi maks). Pesanan di atas batas ditolak 422 sebelum Midtrans dipanggil
+    // (gross_amount Midtrans maks 99.999.999.999; tanpa batas ini tarif tidak wajar berujung 502).
+    'maks_tarif_per_hari' => (int) env('RENTAL_MAKS_TARIF_PER_HARI', 10000000),
+    'maks_total_biaya' => (int) env('RENTAL_MAKS_TOTAL_BIAYA', 300000000),
     // Perpanjang sewa: maksimal hari tambahan per permintaan (RENTAL_MAKS_PERPANJANG_HARI)
     'maks_perpanjang_hari' => max(1, (int) env('RENTAL_MAKS_PERPANJANG_HARI', 7)),
 

@@ -168,10 +168,11 @@ Membuat pesanan berstatus `menunggu_pembayaran` dan transaksi Midtrans.
 
 Urutan pemeriksaan (galat pertama yang kena dikembalikan):
 1. Validasi 422.
-2. 409 `TAGIHAN_BELUM_LUNAS`: user masih punya tagihan tambahan belum lunas.
-3. 409 `PESANAN_MENUNGGU_ADA`: user sudah punya satu pesanan `menunggu_pembayaran`.
-4. 409 `UNIT_TIDAK_TERSEDIA`: "Mobil sudah dipesan pada tanggal tersebut".
-5. 409 `SOPIR_TIDAK_TERSEDIA`: jumlah sopir tidak cukup (hanya jika pengaturan jumlah sopir terisi).
+2. 422 `DURASI_MELEBIHI_BATAS` (durasi di atas `maks_durasi`, pengaman di service) dan 422 `TOTAL_MELEBIHI_BATAS`: tarif x durasi melebihi `config('rental.maks_total_biaya')` (bawaan 300.000.000; env `RENTAL_MAKS_TOTAL_BIAYA`), mis. tipe lama bertarif tidak wajar. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil (tanpa batas ini Midtrans menolak `gross_amount` di atas 99.999.999.999 dan pemesan mendapat 502).
+3. 409 `TAGIHAN_BELUM_LUNAS`: user masih punya tagihan tambahan belum lunas.
+4. 409 `PESANAN_MENUNGGU_ADA`: user sudah punya satu pesanan `menunggu_pembayaran`.
+5. 409 `UNIT_TIDAK_TERSEDIA`: "Mobil sudah dipesan pada tanggal tersebut".
+6. 409 `SOPIR_TIDAK_TERSEDIA`: jumlah sopir tidak cukup (hanya jika pengaturan jumlah sopir terisi).
 
 **201:**
 ```json
@@ -215,7 +216,7 @@ Perpanjang sewa: menambah durasi pada **pesanan yang sama**. Body: `tambah_hari`
 - Ketersediaan: hari tambahan (sehari setelah `tgl_kembali` sampai `tgl_kembali` baru) harus punya sisa unit tipe, dan sopir bila dengan sopir, terhadap pesanan lain yang dikonfirmasi, berjalan, pengajuan pembatalan, atau menunggu pembayaran yang belum lewat batas. Pesanan ini tidak dihitung di rentang itu: unitnya tetap dipegang. Gagal: **409** `UNIT_TIDAK_TERSEDIA` atau `SOPIR_TIDAK_TERSEDIA`.
 - Biaya = tarif harian pesanan x `tambah_hari`. Tarif harian = `total_biaya / durasi` (tarif saat pesanan dibuat; `durasi` dan `total_biaya` ikut bertambah tiap perpanjangan, jadi tarifnya tetap).
 - Membuat pembayaran `jenis = perpanjangan`, `status = menunggu`, kolom `tambah_hari`, `order_id` mengikuti pola `PSN-0015-{urut}-{acak}` (urutan dihitung bersama pembayaran sewa). Masa berlaku token = `batas_bayar_menit` (60 menit) sejak dibuat; sesudahnya perpanjangan itu tidak lagi dianggap menunggu.
-- **201:** `{"data": {"tambah_hari": 2, "jumlah": 600000, "tgl_kembali_baru": "2026-12-16", "batas_pembayaran": "...", "midtrans": {"snap_token": "...", "kode_pembayaran": "PSN-0015-2"}}}`. **502** `PEMBAYARAN_GAGAL` bila Midtrans gagal (percobaan ditandai `gagal`, pesanan tidak berubah).
+- **201:** `{"data": {"tambah_hari": 2, "jumlah": 600000, "tgl_kembali_baru": "2026-12-16", "batas_pembayaran": "...", "midtrans": {"snap_token": "...", "kode_pembayaran": "PSN-0015-2"}}}`. **422** `TOTAL_MELEBIHI_BATAS` bila tarif harian x `tambah_hari` melebihi `maks_total_biaya` (tanpa tagihan, Midtrans tidak dipanggil). **502** `PEMBAYARAN_GAGAL` bila Midtrans gagal (percobaan ditandai `gagal`, pesanan tidak berubah).
 - Pesanan baru berubah saat webhook `settlement`/`capture` (lihat bagian webhook). Selama ada perpanjangan menunggu: perpanjangan baru ditolak, dan penyelesaian/pengembalian oleh admin ditolak **409** `PERPANJANGAN_MENUNGGU`. Pembatalan dan pengajuan pembatalan memang hanya untuk status `menunggu_pembayaran` dan `dikonfirmasi`, jadi tidak pernah berlaku pada pesanan berjalan.
 
 ### POST `/pemesanan/{id}/perpanjang/pembayaran`
@@ -268,7 +269,7 @@ Pesanan `menunggu_pembayaran` yang lewat `batas_pembayaran`: pembayaran `gagal`,
 | `tahun` | wajib, bilangan bulat 1990 sampai tahun berjalan + 1. Atribut tipe, bukan unit; respons tipe (admin, katalog, tempat sampah) memuat `tahun` |
 | `kursi` | wajib, bilangan bulat |
 | `bahan_bakar` | wajib (`bensin`, `diesel`) |
-| `harga_sopir_per_hari`, `harga_lepas_kunci_manual`, `harga_lepas_kunci_matic` | minimal satu terisi |
+| `harga_sopir_per_hari`, `harga_lepas_kunci_manual`, `harga_lepas_kunci_matic` | minimal satu terisi; masing-masing bilangan bulat 1 sampai `config('rental.maks_tarif_per_hari')` (bawaan 10.000.000; env `RENTAL_MAKS_TARIF_PER_HARI`). Di atas itu **422** per kolom: "Tarif maksimal Rp 10.000.000 per hari" (berlaku untuk tambah dan ubah) |
 | `foto[]` | maksimal 3 berkas, jpg atau png, maks 2 MB |
 
 - **DELETE** `/admin/tipe/{id}`: **soft delete** (hanya mengisi `deleted_at`; foto, berkas foto, dan tarif tetap ada) dan **200** (`status` dan `message`, tanpa `data`). **409** `TIPE_MASIH_DIPAKAI` jika masih punya unit aktif atau pemesanan ("hapus unit tipe ini lebih dulu"). Konfirmasi "yakin hapus?" di tampilan. Tipe terhapus hilang dari katalog, daftar admin, dan ketersediaan, dan dijawab 404 di endpoint tipe; pulihkan lewat bagian "Tempat sampah". **DELETE** `/admin/tipe/{id}/foto/{id_foto}` (satu foto) tetap **dihapus permanen** bersama berkasnya: foto yang dibuang admin satu per satu sengaja tidak dianggap data yang perlu dipulihkan.
@@ -551,6 +552,8 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | `EMAIL_BELUM_TERVERIFIKASI` | 403 | akun user belum memverifikasi email |
 | `TOKEN_TIDAK_VALID` | 422 | token verifikasi email atau reset kata sandi salah, email tidak cocok, atau sudah dipakai |
 | `TOKEN_KEDALUWARSA` | 422 | token verifikasi email (10 menit) atau reset kata sandi (60 menit) lewat masa berlaku |
+| `TOTAL_MELEBIHI_BATAS` | 422 | total biaya pesanan atau perpanjangan melebihi `RENTAL_MAKS_TOTAL_BIAYA` (bawaan 300.000.000); ditolak sebelum Midtrans |
+| `DURASI_MELEBIHI_BATAS` | 422 | durasi pesanan melebihi `maks_durasi` (30 hari) |
 | `AKUN_NONAKTIF` | 403 | akun admin nonaktif |
 | `EMAIL_TIDAK_TERDAFTAR` | 404 | email kirim ulang verifikasi tidak ada |
 | `EMAIL_SUDAH_TERVERIFIKASI` | 409 | kirim ulang verifikasi untuk akun yang sudah terverifikasi |

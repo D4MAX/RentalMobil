@@ -221,6 +221,36 @@ class PemesananTest extends TestCase
         $this->pesan($this->sopir($b))->assertCreated();
     }
 
+    public function test_total_tidak_wajar_ditolak_422_sebelum_midtrans_tanpa_menyimpan_pesanan(): void
+    {
+        // Tarif lama yang lolos sebelum ada validasi tarif (langsung di database)
+        $t = $this->tipe();
+        $t->update(['harga_sopir_per_hari' => 10000000000]);
+
+        $this->pesan($this->sopir($t))->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS')
+            ->assertJsonPath('message', 'Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000. Tarif tipe ini tidak wajar, hubungi admin');
+        $this->assertSame(0, Pemesanan::count());
+        $this->assertSame([], app(PembayaranGateway::class)->transaksiDibuat, 'Midtrans tidak dipanggil');
+
+        // Batas dari config: tepat di batas boleh
+        config(['rental.maks_total_biaya' => 1050000]);
+        $this->pesan($this->kunci($t))->assertCreated()->assertJsonPath('data.total_biaya', 1050000);
+    }
+
+    public function test_durasi_melebihi_maksimum_ditolak_422_di_service(): void
+    {
+        $t = $this->tipe();
+        $d = $this->kunci($t, ['durasi' => config('rental.maks_durasi') + 1]);
+
+        try {
+            app(\App\Services\PemesananService::class)->buat(Akun::first(), $this->pelanggan, $d);
+            $this->fail('Seharusnya ditolak');
+        } catch (\App\Exceptions\ApiException $e) {
+            $this->assertSame([422, 'DURASI_MELEBIHI_BATAS'], [$e->status, $e->kode]);
+        }
+        $this->assertSame(0, Pemesanan::count());
+    }
+
     public function test_gateway_gagal_membatalkan_pesanan_dan_melepas_unit(): void
     {
         $t = $this->tipe(1);

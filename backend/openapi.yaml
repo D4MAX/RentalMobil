@@ -684,7 +684,14 @@ paths:
                 message: Mobil sudah dipesan pada tanggal tersebut
                 code: UNIT_TIDAK_TERSEDIA
         "422":
-          $ref: "#/components/responses/Validation"
+          description: "Validasi (VALIDASI_GAGAL), atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000. Tarif tipe ini tidak wajar, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
         "502":
           description: Gateway pembayaran gagal
           content:
@@ -916,7 +923,14 @@ paths:
                 message: Masih ada perpanjangan yang menunggu pembayaran
                 code: PERPANJANGAN_MENUNGGU
         "422":
-          $ref: "#/components/responses/Validation"
+          description: "Validasi (VALIDASI_GAGAL), atau TOTAL_MELEBIHI_BATAS bila tarif harian x tambah_hari di atas RENTAL_MAKS_TOTAL_BIAYA (tanpa tagihan, Midtrans tidak dipanggil)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Total biaya Rp 600.000 melebihi batas Rp 500.000. Tarif tipe ini tidak wajar, hubungi admin
+                code: TOTAL_MELEBIHI_BATAS
         "502":
           description: Gateway pembayaran gagal (percobaan ditandai gagal, pesanan tidak berubah)
           content:
@@ -3504,14 +3518,20 @@ components:
           type: integer
           example: 650000
           minimum: 1
+          maximum: 10000000
+          description: "Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
         harga_lepas_kunci_manual:
           type: integer
           example: 300000
           minimum: 1
+          maximum: 10000000
+          description: "Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
         harga_lepas_kunci_matic:
           type: integer
           example: 350000
           minimum: 1
+          maximum: 10000000
+          description: "Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
         foto[]:
           type: array
           items:
