@@ -53,7 +53,7 @@ class P0Test extends TestCase
         $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $token])->assertOk();
 
         $r = $this->postJson(self::API.'/auth/login', ['email' => 'budi@mail.test', 'password' => 'rahasia123'])
-            ->assertOk()->assertJsonPath('data.user.role', 'user');
+            ->assertOk()->assertJsonPath('data.user.role', 'user')->assertJsonPath('data.user.foto', null);
 
         $this->withToken($r->json('data.token'))->getJson(self::API.'/me')
             ->assertOk()->assertJsonPath('data.kota', 'Kota Malang');

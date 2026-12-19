@@ -213,6 +213,7 @@ paths:
                     id: 1
                     nama: Budi Santoso
                     role: user
+                    foto: null
         "401":
           description: Kredensial salah
           content:

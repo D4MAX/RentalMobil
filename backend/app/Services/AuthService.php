@@ -97,7 +97,7 @@ class AuthService
 
         return [
             'token' => $token,
-            'user' => ['id' => $akun->id_akun, 'nama' => $akun->nama_tampil, 'role' => $akun->role],
+            'user' => ['id' => $akun->id_akun, 'nama' => $akun->nama_tampil, 'role' => $akun->role, 'foto' => $akun->foto_url],
         ];
     }
 
