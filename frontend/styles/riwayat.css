@@ -25,60 +25,7 @@
   margin: 0 0 0.5em;
 }
 
-/* ===== NAVBAR ===== */
-.h-riwayat .nav {
-  background: #fff;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 12px 6vw;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
-}
-.h-riwayat .nav .logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #dc6e27;
-  font-weight: 700;
-  font-size: 18px;
-  line-height: 1;
-  margin-right: auto; /* dorong menu ke tengah */
-  text-decoration: none;
-}
-.h-riwayat .nav .logo img {
-  height: 50px;
-  width: auto;
-  display: block;
-}
-.h-riwayat .nav a {
-  text-decoration: none;
-  font-weight: 500;
-}
-.h-riwayat .nav a.aktif {
-  color: #dc6e27;
-}
-
-.h-riwayat .menu {
-  display: contents;
-} /* di desktop, isi menu ikut tersusun di navbar */
-.h-riwayat .nav .btn,
-.h-riwayat .nav .kanan {
-  margin-left: auto;
-} /* dorong ke kanan, sehingga menu di tengah */
-.h-riwayat .burger {
-  display: none; /* tombol hamburger disembunyikan di desktop */
-  background: none;
-  border: 0;
-  font-size: 28px;
-  line-height: 1;
-  color: #3a1e0f;
-  cursor: pointer;
-  padding: 4px 8px;
-}
-
+/* Navbar diatur index.css (.h-umum) untuk semua halaman; aturan navbar prototipe dihapus agar tidak bocor. */
 /* ===== TOMBOL ===== */
 .h-riwayat .btn {
   display: inline-block;
@@ -94,6 +41,9 @@
   cursor: pointer;
   margin-right: 8px;
 }
+.h-riwayat .nav .btn {
+  margin-right: 0;
+} /* jarak antar tombol isi halaman, bukan di navbar */
 
 /* ===== LAYOUT ===== */
 .h-riwayat .wrap {
@@ -224,54 +174,7 @@
     width: 100%;
     height: 160px;
   }
-  .h-riwayat .nav {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
 }
-/* ===== NAVBAR DI HP ===== */
-@media (max-width: 800px) {
-  .h-riwayat .nav {
-    flex-wrap: wrap;
-    gap: 0;
-    padding: 10px 4vw;
-  }
-  .h-riwayat .nav .logo {
-    flex: 1;
-    font-size: 14px;
-    margin-right: 0;
-  }
-  .h-riwayat .nav .logo img {
-    height: 38px;
-  }
-  .h-riwayat .burger {
-    display: block;
-  }
-
-  .h-riwayat .menu {
-    display: none;
-    width: 100%;
-    flex-direction: column;
-    padding-top: 8px;
-  }
-  .h-riwayat .menu.buka {
-    display: flex;
-  } /* muncul saat ☰ ditekan */
-  .h-riwayat .menu a {
-    padding: 12px 0;
-    text-align: center;
-    border-top: 1px solid #eee;
-  }
-  .h-riwayat .nav .menu .btn {
-    margin: 10px 0 4px;
-    border-top: 0;
-    text-align: center;
-  }
-  .h-riwayat .nav .menu .kanan {
-    margin-left: 0;
-  }
-}
-
 /* penilaian langsung di kartu riwayat (sesuai Figma) */
 .h-riwayat .nilai-inline textarea{width:100%;min-height:70px;margin:8px 0;padding:10px 12px;border:1px solid #d9d2c7;border-radius:10px;font:inherit;resize:vertical}
 .h-riwayat .nilai-inline .bintang-pilih label{font-size:28px}

@@ -11,13 +11,37 @@ export default function KontenAbout({ base = "" }) {
         </h1>
       </section>
       <main className="publik wrap">
-        <div className="kotak">
-          <p>
-            PT GantengnyaJatim Group adalah perusahaan yang bergerak di bidang jasa transportasi, travel pariwisata,
-            serta event organizer sejak tahun 2015 yang berlokasi di Kota Malang, Indonesia. Kami berkomitmen memberikan
-            pelayanan perjalanan yang berkualitas dengan harga terjangkau bagi pelanggan, baik wisata domestik maupun
-            internasional.
-          </p>
+        <section className="ab-intro" aria-labelledby="ab-tentang">
+          <div>
+            <span className="ab-label">Tentang kami</span>
+            <h2 id="ab-tentang">Menemani perjalanan dari Kota Malang sejak 2015</h2>
+            <p>
+              PT GantengnyaJatim Group bergerak di bidang jasa transportasi, travel pariwisata, serta event organizer.
+              Kami berkomitmen memberikan pelayanan perjalanan yang berkualitas dengan harga terjangkau, baik untuk
+              wisata domestik maupun internasional.
+            </p>
+            <ul className="ab-angka">
+              <li>
+                <b>2015</b>
+                <span>Berdiri</span>
+              </li>
+              <li>
+                <b>6</b>
+                <span>Lini layanan</span>
+              </li>
+              <li>
+                <b>14</b>
+                <span>Mitra usaha</span>
+              </li>
+            </ul>
+          </div>
+          <div className="ab-kolase">
+            <img src="/img/galeri-1.webp" alt="Rombongan pelanggan dalam perjalanan wisata" />
+            <img src="/img/galeri-2.webp" alt="" loading="lazy" />
+            <img src="/img/galeri-3.webp" alt="" loading="lazy" />
+          </div>
+        </section>
+        <div className="kotak jarak">
           <p>
             Layanan kami meliputi transport service, paket wisata domestik dan internasional, pemesanan tiket dan hotel,
             event organizer, pencucian dan salon mobil dan motor, serta catering dan kafe.
@@ -32,7 +56,7 @@ export default function KontenAbout({ base = "" }) {
           </div>
         </div>
         <div className="grid grid-2 jarak">
-          <div className="kotak visimisi">
+          <div className="kotak visimisi visi-gelap">
             <img src="/img/visi.jpg" alt="Visi" loading="lazy" />
             <div>
               <h3 className="oranye">Visi</h3>
