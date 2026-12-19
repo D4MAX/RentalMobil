@@ -34,7 +34,11 @@ export default function Navbar({ aktif }) {
         {pelanggan ? (
           <div className="kanan">
             <Link className="nama-user" href="/user/profil" title={`Profil ${akun.nama}`}>
-              <span className="avatar">{inisial(akun.nama)}</span>
+              {akun.foto ? (
+                <img className="avatar" src={akun.foto} alt="" />
+              ) : (
+                <span className="avatar">{inisial(akun.nama)}</span>
+              )}
               <span>{akun.nama}</span>
             </Link>
             <button className="btn garis" type="button" onClick={keluar}>

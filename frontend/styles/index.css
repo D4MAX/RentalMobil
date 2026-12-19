@@ -626,7 +626,7 @@
 .h-umum .nav .menu .kanan { position: absolute; right: 0; display: flex; align-items: center; gap: 10px; }
 .h-umum .nav .menu .kanan .btn { padding: 8px 20px; font-size: 14px; }
 .h-umum .nav .nama-user { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; background: #ffe3cf; }
-.h-umum .nav .nama-user .avatar { width: 28px; height: 28px; border-radius: 50%; background: #dc6e27; color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; }
+.h-umum .nav .nama-user .avatar { width: 28px; height: 28px; border-radius: 50%; background: #dc6e27; color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; object-fit: cover; flex-shrink: 0; }
 
 /* ----- tombol ----- */
 .h-umum .btn.sm { padding: 8px 18px; font-size: 13px; }
@@ -748,6 +748,10 @@
 .h-umum .modal .isi { background: #fff; border-radius: 14px; padding: 28px; width: 440px; max-width: 92vw; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); }
 .h-umum .modal .isi h3 { margin-bottom: 8px; }
 .h-umum .modal .baris { margin-top: 18px; justify-content: flex-end; }
+.h-umum .potong-bingkai { position: relative; margin: 12px auto 0; overflow: hidden; border-radius: 50%; background: #eee; cursor: grab; touch-action: none; user-select: none; }
+.h-umum .potong-bingkai:active { cursor: grabbing; }
+.h-umum .potong-bingkai img { position: absolute; max-width: none; pointer-events: none; }
+.h-umum input[type="range"] { padding: 0; border: 0; accent-color: #dc6e27; }
 .h-umum .snap { width: 420px; padding: 0 !important; overflow: hidden; }
 .h-umum .snap .kepala { background: #f4f6f8; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dde2e7; }
 .h-umum .snap .tutup { text-decoration: none; font-size: 22px; line-height: 1; color: #555; padding: 0 6px; }
@@ -898,3 +902,35 @@
 .h-umum [hidden] { display: none !important; }
 .h-umum .foto-profil { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: block; }
 .h-umum .foto-profil.inisial { display: grid; place-items: center; background: #dc6e27; color: #fff; font-weight: 600; font-size: 24px; }
+/* ----- halaman profil ----- */
+.h-umum .profil-tumpuk { display: grid; gap: 20px; }
+.h-umum .profil-tumpuk > .kotak { padding: 28px; }
+.h-umum .foto-profil.besar { width: 148px; height: 148px; box-shadow: 0 0 0 5px #fff, 0 0 0 7px #f1d9c6; }
+.h-umum .foto-profil.besar.inisial { font-size: 48px; }
+.h-umum .profil-kepala { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 8px 0 26px; margin-bottom: 24px; border-bottom: 1px solid #eee4da; }
+.h-umum .profil-identitas { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.h-umum .profil-identitas strong { font-size: 22px; overflow-wrap: anywhere; }
+.h-umum .profil-identitas > .abu { font-size: 14px; overflow-wrap: anywhere; }
+.h-umum .profil-aksi { gap: 8px; margin: 14px 0 8px; justify-content: center; }
+.h-umum .profil-aksi .btn, .h-umum .profil-tunda .tautan { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.h-umum .profil-tunda { font-size: 13px; color: #8a6d00; margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
+.h-umum .profil-tunda .tautan { background: none; border: 0; padding: 0 4px; font: inherit; font-weight: 600; cursor: pointer; }
+.h-umum .profil-identitas .hint { margin: 0; }
+.h-umum .profil-judul { font-size: 15px; margin: 0 0 12px; }
+.h-umum .profil-judul:not(:first-of-type) { margin-top: 8px; }
+.h-umum .profil-kolom { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.h-umum .profil-tumpuk input[type="email"]:disabled { background: #f6f2ee; color: #6b6259; -webkit-text-fill-color: #6b6259; opacity: 1; cursor: default; }
+.h-umum .profil-simpan { margin-top: 8px; padding-top: 20px; border-top: 1px solid #eee4da; }
+.h-umum .profil-keamanan { display: flex; gap: 14px; align-items: center; }
+.h-umum .profil-keamanan svg { color: #dc6e27; flex-shrink: 0; }
+.h-umum .profil-keamanan h3 { margin: 0; font-size: 16px; }
+.h-umum .profil-keamanan p { margin: 2px 0 0; }
+.h-umum .profil-kembali { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 8px; font-weight: 500; text-decoration: none; color: #b9571a; }
+.h-umum .profil-sandi { padding: 28px; }
+@media (max-width: 560px) { .h-umum .profil-sandi { padding: 20px; } }
+@media (max-width: 560px) {
+  .h-umum .profil-tumpuk > .kotak { padding: 20px; }
+  .h-umum .foto-profil.besar { width: 120px; height: 120px; }
+  .h-umum .profil-identitas strong { font-size: 19px; }
+  .h-umum .profil-kolom { grid-template-columns: 1fr; }
+}
