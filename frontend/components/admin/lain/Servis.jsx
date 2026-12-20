@@ -26,6 +26,14 @@ const PENGINGAT = {
 };
 const KOMPONEN = ["Oli mesin", "Filter oli", "Filter udara", "Rem", "Ban", "Aki", "Kampas kopling"];
 const sedangServis = (s) => s === "dalam_servis" || s === "dalam_perawatan";
+const JENIS = ["Servis ringan", "Perawatan berkala", "Ganti oli", "Ganti ban", "Servis rem", "Servis AC", "Ganti aki", "Perbaikan bodi", "Lainnya"];
+// Unit yang tidak bisa dicatat servis: sedang di bengkel atau sedang dipakai penyewa.
+const halangan = (u) => {
+  if (sedangServis(u.status_unit)) return "Sedang diservis";
+  if (!u.sedang_disewa && u.status_unit !== "disewa") return null;
+  const p = u.pesanan_berjalan;
+  return p ? `Sedang disewa ${p.nomor} sampai ${tgl(p.tgl_kembali)}` : "Sedang disewa";
+};
 const km = (n) => (n == null ? "-" : `${Number(n).toLocaleString("id-ID")} km`);
 const tgl = (iso) => (iso ? tanggal(iso, true) : "-");
 
@@ -47,6 +55,7 @@ export default function Servis() {
   const [tipe, setTipe] = useState("");
   const [terdampak, setTerdampak] = useState(null);
   const [lain, setLain] = useState(false);
+  const [jenis, setJenis] = useState("");
   const catat = useKirim();
   const selesai = useKirim();
   const batal = useKirim();
@@ -57,6 +66,8 @@ export default function Servis() {
   const { ringkasan: rk, sedang_servis: sedang, riwayat, unit } = data;
   const daftarTipe = [...new Map(unit.map((u) => [String(u.tipe_id), u.tipe_nama])).entries()];
   const uPilih = unit.find((u) => String(u.id_kendaraan) === idUnit);
+  const unitTipe = unit.filter((u) => String(u.tipe_id) === tipe);
+  const terhalang = unitTipe.filter(halangan);
   const uSelesai = pilih && unit.find((u) => u.id_kendaraan === pilih.id_kendaraan);
 
   function beres(teks) {
@@ -71,7 +82,7 @@ export default function Servis() {
     const v = (n) => f.elements[n].value.trim();
     const body = {
       id_kendaraan: parseInt(v("id_kendaraan"), 10),
-      jenis_servis: v("jenis_servis"),
+      jenis_servis: jenis === "Lainnya" ? v("jenis_lain") : jenis,
       tingkat_servis: v("tingkat_servis"),
       tgl_perawatan: v("tgl_perawatan"),
       bengkel: v("bengkel"),
@@ -94,6 +105,7 @@ export default function Servis() {
       f.reset();
       setIdUnit("");
       setTipe("");
+      setJenis("");
       setTerdampak(null);
       beres("Servis dicatat. Unit tidak muncul di katalog sampai servis selesai.");
     });
@@ -418,34 +430,46 @@ export default function Servis() {
                 }}
               >
                 <option value="">Pilih unit</option>
-                {unit
-                  .filter((u) => String(u.tipe_id) === tipe)
-                  .map((u) => (
-                    <option key={u.id_kendaraan} value={u.id_kendaraan} disabled={sedangServis(u.status_unit)}>
-                      {u.plat_nomor}
-                      {sedangServis(u.status_unit) ? " (sedang diservis)" : ""}
-                    </option>
-                  ))}
+                {unitTipe.map((u) => (
+                  <option key={u.id_kendaraan} value={u.id_kendaraan} disabled={!!halangan(u)}>
+                    {u.plat_nomor}
+                    {halangan(u) ? ` (s${halangan(u).slice(1)})` : ""}
+                  </option>
+                ))}
               </select>
+              {terhalang.length > 0 && (
+                <ul className="unit-terhalang">
+                  {terhalang.map((u) => (
+                    <li key={u.id_kendaraan}>
+                      <Plat>{u.plat_nomor}</Plat>{" "}
+                      <Badge jenis={halangan(u).startsWith("Sedang disewa") ? "disewa" : "segera"}>{halangan(u)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <GalatKolom galat={catat.galat} nama="id_kendaraan" />
             </div>
             <div>
               <label htmlFor="jenis">Jenis servis</label>
-              <input
-                id="jenis"
-                name="jenis_servis"
-                type="text"
-                maxLength={100}
-                required
-                list="jenis-umum"
-                placeholder="Servis berkala"
-              />
-              <datalist id="jenis-umum">
-                <option value="Servis berkala"></option>
-                <option value="Perbaikan"></option>
-                <option value="Ganti ban"></option>
-                <option value="Ganti oli"></option>
-              </datalist>
+              <select id="jenis" required value={jenis} onChange={(e) => setJenis(e.target.value)}>
+                <option value="">Pilih jenis servis</option>
+                {JENIS.map((j) => (
+                  <option key={j} value={j}>
+                    {j}
+                  </option>
+                ))}
+              </select>
+              {jenis === "Lainnya" && (
+                <input
+                  name="jenis_lain"
+                  type="text"
+                  maxLength={100}
+                  required
+                  placeholder="Sebutkan jenis servis"
+                  aria-label="Jenis servis lainnya"
+                  style={{ marginTop: "8px" }}
+                />
+              )}
               <GalatKolom galat={catat.galat} nama="jenis_servis" />
             </div>
             <div>

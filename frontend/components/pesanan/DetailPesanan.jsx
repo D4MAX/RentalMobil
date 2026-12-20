@@ -297,6 +297,7 @@ export default function DetailPesanan() {
           idPesanan={id}
           judul=""
           onTerkirim={() => selesaiMuat("Terima kasih, penilaian Anda sudah dikirim.")}
+          onTagihan={muatUlang}
         >
           <div className="baris">
             <a className="btn garis sm" href="#">
@@ -373,6 +374,17 @@ function Tindakan({ d, onSelesai }) {
       <a key="nilai" className="btn" href="#beri-nilai">
         Beri penilaian
       </a>,
+    );
+  else if (a.alasan_review)
+    tombol.push(
+      <span key="nilai" className="nilai-terkunci">
+        <button type="button" className="btn" disabled aria-describedby="alasan-review">
+          Beri penilaian
+        </button>
+        <small id="alasan-review" className="abu">
+          {a.alasan_review}
+        </small>
+      </span>,
     );
   if (a.bisa_unduh_nota)
     tombol.push(

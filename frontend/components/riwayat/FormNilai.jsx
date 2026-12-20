@@ -7,7 +7,7 @@ import { AlertGalat } from "@/components/ui/Galat";
 
 // Form penilaian (bintang 1-5 + ulasan) untuk pesanan selesai: POST /pemesanan/{id}/review.
 // Bintang memakai radio + CSS (urutan 5..1 dengan flex row-reverse).
-export default function FormNilai({ idPesanan, judul = "Berikan penilaian", onTerkirim, children }) {
+export default function FormNilai({ idPesanan, judul = "Berikan penilaian", onTerkirim, onTagihan, children }) {
   const { sibuk, galat, setGalat, kirim } = useKirim();
   const [ok, setOk] = useState(false);
 
@@ -19,9 +19,15 @@ export default function FormNilai({ idPesanan, judul = "Berikan penilaian", onTe
       return;
     }
     await kirim(async () => {
-      await api.post(`/pemesanan/${idPesanan}/review`, {
-        json: { rating: Number(fd.get("rating")), komentar: String(fd.get("komentar") || "").trim() || null },
-      });
+      try {
+        await api.post(`/pemesanan/${idPesanan}/review`, {
+          json: { rating: Number(fd.get("rating")), komentar: String(fd.get("komentar") || "").trim() || null },
+        });
+      } catch (err) {
+        // Pesan BE tetap tampil apa adanya lewat AlertGalat; pemanggil memuat ulang datanya.
+        if (err.status === 409 && err.code === "TAGIHAN_BELUM_LUNAS") onTagihan?.();
+        throw err;
+      }
       setOk(true);
       onTerkirim?.();
     });
