@@ -445,6 +445,9 @@ class PemesananService
             if (Review::where('id_pemesanan', $id)->exists()) {
                 throw new ApiException('Pesanan ini sudah pernah diberi review', 'SUDAH_ADA_REVIEW');
             }
+            if (Pembayaran::where('id_pemesanan', $id)->where('jenis', 'tambahan')->where('status', 'menunggu')->exists()) {
+                throw new ApiException(Pemesanan::PESAN_REVIEW_TAGIHAN, 'TAGIHAN_BELUM_LUNAS');
+            }
 
             Review::create([
                 'id_pemesanan' => $id, 'rating' => $d['rating'], 'komentar' => $d['komentar'] ?? null,

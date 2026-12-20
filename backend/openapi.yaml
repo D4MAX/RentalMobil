@@ -845,6 +845,7 @@ paths:
                     bisa_batalkan: false
                     bisa_ajukan_pembatalan: true
                     bisa_review: false
+                    alasan_review: null
                     bisa_unduh_nota: true
                     bisa_perpanjang: false
                     bisa_pesan_lagi: false
@@ -1259,14 +1260,20 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
-          description: Sudah pernah menilai
+          description: Sudah pernah menilai (SUDAH_ADA_REVIEW), pesanan belum selesai (STATUS_TIDAK_VALID), atau masih ada tagihan tambahan belum lunas (TAGIHAN_BELUM_LUNAS)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-              example:
-                message: Review sudah ada
-                code: SUDAH_ADA_REVIEW
+              examples:
+                sudah_ada:
+                  value:
+                    message: Pesanan ini sudah pernah diberi review
+                    code: SUDAH_ADA_REVIEW
+                tagihan:
+                  value:
+                    message: Selesaikan dulu tagihan tambahan sebelum memberi penilaian.
+                    code: TAGIHAN_BELUM_LUNAS
   /api/v1/webhook/midtrans:
     post:
       tags:
@@ -2677,7 +2684,7 @@ paths:
       tags:
         - Admin - Servis
       summary: Pengingat servis berkala per unit
-      description: "Aman, segera (sisa 1000 km atau 30 hari), perlu servis, sedang_diservis. Tiap unit memuat label_status dan sedang_disewa (ada pesanan berjalan; informasi saja, tidak memblokir pemesanan baru). Patokan: servis selesai terakhir; unit yang belum pernah diservis memakai km_awal + interval km dan tanggal dibuat + 6 bulan (servis_terakhir null)."
+      description: "Aman, segera (sisa 1000 km atau 30 hari), perlu servis, sedang_diservis. Tiap unit memuat label_status, sedang_disewa (ada pesanan berjalan; tidak memblokir pemesanan baru, tetapi catat servis unit itu ditolak 409 UNIT_SEDANG_DISEWA), dan pesanan_berjalan ({id, nomor, tgl_kembali} atau null). Patokan: servis selesai terakhir; unit yang belum pernah diservis memakai km_awal + interval km dan tanggal dibuat + 6 bulan (servis_terakhir null)."
       security:
         - bearerAuth: []
       responses:
@@ -2700,7 +2707,11 @@ paths:
                     tgl_berikutnya: "2027-04-05"
                     status: aman
                     label_status: Aman
-                    sedang_disewa: false
+                    sedang_disewa: true
+                    pesanan_berjalan:
+                      id: 21
+                      nomor: PSN-0021
+                      tgl_kembali: "2026-12-22"
                     sisa_km: 3800
                     sisa_hari: 140
                   - id_kendaraan: 4
@@ -2715,6 +2726,7 @@ paths:
                     status: segera
                     label_status: Segera
                     sedang_disewa: false
+                    pesanan_berjalan: null
                     sisa_km: 500
                     sisa_hari: 180
         "401":
@@ -3262,6 +3274,11 @@ components:
         bisa_review:
           type: boolean
           example: false
+        alasan_review:
+          type: string
+          nullable: true
+          description: Terisi bila pesanan selesai belum bisa direview karena tagihan tambahan belum lunas
+          example: null
         bisa_unduh_nota:
           type: boolean
           example: true

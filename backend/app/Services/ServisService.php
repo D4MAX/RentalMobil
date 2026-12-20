@@ -7,6 +7,7 @@ use App\Models\Akun;
 use App\Models\DetailPerawatan;
 use App\Models\Kendaraan;
 use App\Models\LogAktivitas;
+use App\Models\Pemesanan;
 use App\Models\Pengembalian;
 use App\Models\PengembalianKondisi;
 use App\Models\Pengaturan;
@@ -208,11 +209,16 @@ class ServisService
     public function statusUnit(?int $idKendaraan = null): array
     {
         $terakhir = Perawatan::query()->where('status', 'selesai')->orderBy('id_perawatan')->get()->keyBy('id_kendaraan');
+        // Pesanan berjalan yang memakai unit (aturan sama dengan Kendaraan::sedangDisewa), satu query untuk semua unit
+        $disewa = Pemesanan::query()->where('status', 'berjalan')->whereNotNull('id_kendaraan')->get()->keyBy('id_kendaraan');
         $hariIni = now()->startOfDay();
 
-        return Kendaraan::query()->with('tipe:id_tipe,nama,tahun')->when($idKendaraan, fn ($q) => $q->where('id_kendaraan', $idKendaraan))->orderBy('plat_nomor')->get()->map(function ($u) use ($terakhir, $hariIni) {
+        return Kendaraan::query()->with('tipe:id_tipe,nama,tahun')->when($idKendaraan, fn ($q) => $q->where('id_kendaraan', $idKendaraan))->orderBy('plat_nomor')->get()->map(function ($u) use ($terakhir, $disewa, $hariIni) {
+            $sewa = $disewa->get($u->id_kendaraan);
             $dasar = ['id_kendaraan' => $u->id_kendaraan, 'plat_nomor' => $u->plat_nomor, 'tipe_id' => $u->id_tipe, 'tipe_nama' => $u->tipe->namaTahun(), 'unit' => trim("{$u->tipe->namaTahun()} {$u->plat_nomor}"),
-                'status_unit' => $u->status, 'sedang_disewa' => $u->sedangDisewa(), 'km_terakhir' => $u->km_terakhir];
+                'status_unit' => $u->status, 'sedang_disewa' => (bool) $sewa,
+                'pesanan_berjalan' => $sewa ? ['id' => $sewa->id_pemesanan, 'nomor' => $sewa->nomor, 'tgl_kembali' => $sewa->tgl_kembali->toDateString()] : null,
+                'km_terakhir' => $u->km_terakhir];
             $s = $terakhir->get($u->id_kendaraan);
             $kmAwal = (int) ($u->km_awal ?? $u->km_terakhir);
             $kmBerikutnya = $s ? (int) $s->km_berikutnya : $kmAwal + $this->intervalKm();

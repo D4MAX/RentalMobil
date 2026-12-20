@@ -171,8 +171,11 @@ class AdminServisTest extends TestCase
         $this->assertFalse($baris()['sedang_disewa']);
 
         [$budi] = $this->buatPelanggan();
-        $this->buatPesanan($budi, $u->tipe, ['status' => 'berjalan', 'id_kendaraan' => $u->id_kendaraan]);
+        $this->assertNull($baris()['pesanan_berjalan']);
+
+        $p = $this->buatPesanan($budi, $u->tipe, ['status' => 'berjalan', 'id_kendaraan' => $u->id_kendaraan]);
         $this->assertTrue($baris()['sedang_disewa']);
+        $this->assertSame(['id' => $p->id_pemesanan, 'nomor' => $p->nomor, 'tgl_kembali' => $p->tgl_kembali->toDateString()], $baris()['pesanan_berjalan']);
     }
 
     public function test_catat_servis_ditolak_bila_unit_disewa_atau_sudah_diservis(): void

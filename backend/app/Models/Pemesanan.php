@@ -49,6 +49,8 @@ class Pemesanan extends Model
         return $this->status === 'menunggu_pembayaran' && $this->batas_pembayaran?->gt(now());
     }
 
+    public const PESAN_REVIEW_TAGIHAN = 'Selesaikan dulu tagihan tambahan sebelum memberi penilaian.';
+
     /** Tombol di tampilan user (Spek API bagian 6): dihitung dari status dan tanggal. */
     public function aksiUser(): array
     {
@@ -56,7 +58,9 @@ class Pemesanan extends Model
             'bisa_bayar' => (bool) $this->bisaBayar(),
             'bisa_batalkan' => $this->status === 'menunggu_pembayaran',
             'bisa_ajukan_pembatalan' => $this->bisaAjukanPembatalan(),
-            'bisa_review' => $this->status === 'selesai' && ! $this->review,
+            'bisa_review' => $this->status === 'selesai' && ! $this->review && ! $this->tagihanTambahanBelumLunas(),
+            // Pesanan selesai yang belum direview tetapi masih punya tagihan tambahan: alasan untuk tombol yang dinonaktifkan
+            'alasan_review' => $this->status === 'selesai' && ! $this->review && $this->tagihanTambahanBelumLunas() ? self::PESAN_REVIEW_TAGIHAN : null,
             'bisa_unduh_nota' => in_array($this->status, ['dikonfirmasi', 'berjalan', 'selesai', 'pengajuan_pembatalan'], true),
             'bisa_perpanjang' => $this->status === 'berjalan' && ! $this->perpanjanganMenunggu(),
             'bisa_pesan_lagi' => in_array($this->status, ['selesai', 'dibatalkan'], true),

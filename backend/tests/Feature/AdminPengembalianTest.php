@@ -11,6 +11,7 @@ use App\Models\Pengembalian;
 use App\Models\PengembalianFoto;
 use App\Models\PengembalianKondisi;
 use App\Models\Perawatan;
+use App\Models\Pengaturan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -642,6 +643,33 @@ class AdminPengembalianTest extends TestCase
         $this->assertSame('berjalan', $p->fresh()->status);
         $this->assertSame(0, Pengembalian::count() + PengembalianFoto::count() + PengembalianKondisi::count(), 'Data ikut dibatalkan');
         $this->assertSame($km, (int) $p->kendaraan->fresh()->km_terakhir, 'Kilometer unit tidak berubah');
+    }
+
+    /** Interval 5000 km: pengembalian yang melewati km_awal + interval (belum pernah servis) atau km servis terakhir + interval menjadikan status perlu_servis. */
+    public function test_pengembalian_melewati_interval_menjadikan_unit_perlu_servis(): void
+    {
+        Pengaturan::updateOrCreate(['kunci' => 'interval_km'], ['nilai' => '5000']);
+        $status = function (Pemesanan $p) {
+            $this->app['auth']->forgetGuards();
+
+            return collect($this->withToken($this->token)->getJson('/api/v1/admin/servis/status-unit')->json('data'))->firstWhere('id_kendaraan', $p->id_kendaraan);
+        };
+
+        // Belum pernah servis: patokan km_awal (45800), batas 50800
+        $p = $this->berjalan();
+        $p->kendaraan->update(['km_awal' => 45800, 'km_terakhir' => 45800]);
+        $this->assertSame('aman', $status($p)['status']);
+        $this->kirim(self::API."/{$p->id_pemesanan}/pengembalian", $this->bodyTanpaTagihan(['odometer_akhir' => 50900]))->assertOk();
+        $this->assertSame(['perlu_servis', 50900, -100], [$status($p)['status'], $status($p)['km_terakhir'], $status($p)['sisa_km']]);
+
+        // Sudah pernah servis di km 45800: batas 50800 dari servis itu
+        $q = $this->berjalan();
+        $q->kendaraan->update(['km_awal' => 0, 'km_terakhir' => 45800]);
+        Perawatan::create(['id_kendaraan' => $q->id_kendaraan, 'jenis_servis' => 'Berkala', 'tingkat_servis' => 'ringan', 'tgl_perawatan' => now()->toDateString(),
+            'bengkel' => 'B', 'status' => 'selesai', 'km_saat_ini' => 45800, 'km_berikutnya' => 50800, 'tgl_berikutnya' => now()->addMonths(6)->toDateString()]);
+        $this->assertSame('aman', $status($q)['status']);
+        $this->kirim(self::API."/{$q->id_pemesanan}/pengembalian", $this->bodyTanpaTagihan(['odometer_akhir' => 50800]))->assertOk();
+        $this->assertSame('perlu_servis', $status($q)['status']);
     }
 
     public function test_user_biasa_dilarang(): void

@@ -85,7 +85,7 @@ class PemesananBacaTest extends TestCase
             ->assertJsonPath('data.plat_nomor', null)
             ->assertJsonPath('data.aksi', [
                 'bisa_bayar' => false, 'bisa_batalkan' => false, 'bisa_ajukan_pembatalan' => true,
-                'bisa_review' => false, 'bisa_unduh_nota' => true, 'bisa_perpanjang' => false, 'bisa_pesan_lagi' => false,
+                'bisa_review' => false, 'alasan_review' => null, 'bisa_unduh_nota' => true, 'bisa_perpanjang' => false, 'bisa_pesan_lagi' => false,
                 'tarif_per_hari' => null, 'maks_perpanjang_hari' => null,
             ])
             ->assertJsonStructure(['data' => ['jenis_sewa', 'transmisi', 'metode_ambil', 'tujuan', 'total_biaya', 'tagihan_tambahan', 'jaminan', 'hasil_pemeriksaan']]);
@@ -171,6 +171,6 @@ class PemesananBacaTest extends TestCase
 
         // Urutan kunci di objek aksi
         $r = $this->ambil(self::API.'/'.$p->id_pemesanan, $token);
-        $this->assertSame(['bisa_bayar', 'bisa_batalkan', 'bisa_ajukan_pembatalan', 'bisa_review', 'bisa_unduh_nota', 'bisa_perpanjang', 'bisa_pesan_lagi', 'tarif_per_hari', 'maks_perpanjang_hari'], array_keys($r->json('data.aksi')));
+        $this->assertSame(['bisa_bayar', 'bisa_batalkan', 'bisa_ajukan_pembatalan', 'bisa_review', 'alasan_review', 'bisa_unduh_nota', 'bisa_perpanjang', 'bisa_pesan_lagi', 'tarif_per_hari', 'maks_perpanjang_hari'], array_keys($r->json('data.aksi')));
     }
 }

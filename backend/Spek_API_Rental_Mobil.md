@@ -207,11 +207,11 @@ Daftar pesanan milik user. Query: `tab` (`berlangsung` berisi `menunggu_pembayar
   "pembayaran": {"metode": "qris", "status": "lunas", "kode_pembayaran": "PSN-0015-1"},
   "tagihan_tambahan": null, "tagihan_tambahan_belum_lunas": false, "label_status_tampilan": "Dikonfirmasi", "jaminan": null, "hasil_pemeriksaan": null,
   "aksi": {"bisa_bayar": false, "bisa_batalkan": false, "bisa_ajukan_pembatalan": true,
-           "bisa_review": false, "bisa_unduh_nota": true, "bisa_perpanjang": false, "bisa_pesan_lagi": false,
+           "bisa_review": false, "alasan_review": null, "bisa_unduh_nota": true, "bisa_perpanjang": false, "bisa_pesan_lagi": false,
            "tarif_per_hari": null, "maks_perpanjang_hari": null}
 }}
 ```
-Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditampilkan). Nilainya dihitung dari status dan tanggal. `bisa_perpanjang` hanya `true` saat status `berjalan` dan tidak ada perpanjangan yang menunggu pembayaran; tombol Perpanjang sewa memanggil `POST /pemesanan/{id}/perpanjang` (bukan membuat pesanan baru). `aksi.tarif_per_hari` (angka yang sama persis dengan yang dipakai backend menagih: `total_biaya / durasi`) dan `aksi.maks_perpanjang_hari` (batas `tambah_hari`, config `rental.maks_perpanjang_hari`) terisi hanya saat status `berjalan`, selain itu `null`; tampilan memakainya untuk perkiraan biaya (tarif x tambah hari) dan pilihan hari.
+Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditampilkan). Nilainya dihitung dari status dan tanggal. `bisa_review` hanya `true` untuk pesanan `selesai` yang belum direview dan tidak punya tagihan tambahan belum lunas; bila hanya tagihan itu yang menghalangi, `alasan_review` berisi "Selesaikan dulu tagihan tambahan sebelum memberi penilaian." (selain itu `null`) supaya tombol bisa dinonaktifkan dengan keterangan. `bisa_perpanjang` hanya `true` saat status `berjalan` dan tidak ada perpanjangan yang menunggu pembayaran; tombol Perpanjang sewa memanggil `POST /pemesanan/{id}/perpanjang` (bukan membuat pesanan baru). `aksi.tarif_per_hari` (angka yang sama persis dengan yang dipakai backend menagih: `total_biaya / durasi`) dan `aksi.maks_perpanjang_hari` (batas `tambah_hari`, config `rental.maks_perpanjang_hari`) terisi hanya saat status `berjalan`, selain itu `null`; tampilan memakainya untuk perkiraan biaya (tarif x tambah hari) dan pilihan hari.
 
 ### POST `/pemesanan/{id}/pembayaran`
 Mengembalikan `snap_token` baru untuk pesanan `menunggu_pembayaran` yang belum lewat `batas_pembayaran` (tombol Bayar sekarang).
@@ -255,8 +255,8 @@ Hanya status `dikonfirmasi` dan paling lambat H-1 sebelum `tgl_mulai`. Body: `al
 PDF nota (nomor, rincian biaya, status; mobil ditulis "Nama Tahun", mis. Brio 2022). Hanya untuk status `dikonfirmasi` ke atas. **200** `application/pdf`; **409** jika belum dibayar.
 
 ### POST `/pemesanan/{id}/review`
-Hanya status `selesai`, sekali per pesanan. Body: `rating` (1 sampai 5), `komentar` (opsional, maks 500).
-- **201** berhasil. **409** `SUDAH_ADA_REVIEW`, **409** `STATUS_TIDAK_VALID`.
+Hanya status `selesai`, sekali per pesanan, dan tidak ada tagihan tambahan (pembayaran `jenis` tambahan) yang belum lunas. Body: `rating` (1 sampai 5), `komentar` (opsional, maks 500).
+- **201** berhasil. **409** `SUDAH_ADA_REVIEW`, **409** `STATUS_TIDAK_VALID`, **409** `TAGIHAN_BELUM_LUNAS`: "Selesaikan dulu tagihan tambahan sebelum memberi penilaian." Jaminan yang masih ditahan tidak dihitung terpisah: jaminan hanya ditahan selama tagihan itu belum lunas.
 
 ## 7. Webhook dan tugas terjadwal
 
@@ -470,7 +470,7 @@ Body: `tampil_di_katalog` (boolean). **200.** Dicatat di log.
 **200:** `ringkasan` (`unit_dalam_servis`, `unit_tersedia`, `total_biaya_bengkel`, `total_ditagih`, `total_ditanggung_perusahaan` = jumlah `biaya_ditanggung_perusahaan` tiap servis selesai). Tiap servis memuat `biaya_ditanggung_perusahaan` (`null` bila belum selesai atau dibatalkan) dan `biaya_bengkel` (`null` bila belum selesai atau dibatalkan; biaya hanya diisi saat servis diselesaikan, tidak ada estimasi dan `estimasi_biaya` yang dikirim diabaikan), `sedang_servis[]`, `riwayat[]`. Servis dari pengembalian memuat `asal_pesanan`. Tiap servis di `sedang_servis[]` dan `riwayat[]` juga memuat `tipe_id` dan `tipe_nama` unitnya. `tipe_nama` dan `unit` ("Nama Tahun plat", mis. `Brio 2022 N 4321 XY`) memakai format "Nama Tahun" supaya tipe bernama sama beda tahun terbedakan.
 
 ### GET `/admin/servis/status-unit`
-Pengingat berkala per unit. **200:** daftar `unit` (tiap unit memuat `tipe_id` dan `tipe_nama` berformat "Nama Tahun", mis. `Avanza 2019`, untuk mengelompokkan per tipe; `unit` = "Nama Tahun plat"), `km_terakhir`, `servis_terakhir`, `km_sejak_servis`, `status` (`aman`, `segera`, `perlu_servis`, `sedang_diservis`; unit yang sedang diservis tidak diberi pengingat), `label_status` (teks tampilan, mis. `Sedang diservis`), `sedang_disewa` (boolean, ada pesanan `berjalan` untuk unit itu; hanya informasi, tidak memblokir pemesanan baru), `sisa_km`. Aturan hitung ada di bagian 12.
+Pengingat berkala per unit. **200:** daftar `unit` (tiap unit memuat `tipe_id` dan `tipe_nama` berformat "Nama Tahun", mis. `Avanza 2019`, untuk mengelompokkan per tipe; `unit` = "Nama Tahun plat"), `km_terakhir`, `servis_terakhir`, `km_sejak_servis`, `status` (`aman`, `segera`, `perlu_servis`, `sedang_diservis`; unit yang sedang diservis tidak diberi pengingat), `label_status` (teks tampilan, mis. `Sedang diservis`), `sedang_disewa` (boolean, ada pesanan `berjalan` untuk unit itu; tidak memblokir pemesanan baru, tetapi catat servis untuk unit itu ditolak 409 `UNIT_SEDANG_DISEWA`), `pesanan_berjalan` (`{id, nomor, tgl_kembali}` pesanan yang memakai unit, atau `null`), `sisa_km`. Aturan hitung ada di bagian 12.
 
 ### POST `/admin/servis`
 | Field | Aturan |
@@ -591,7 +591,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | `AKUN_NONAKTIF` | 403 | akun admin nonaktif |
 | `EMAIL_TIDAK_TERDAFTAR` | 404 | email kirim ulang verifikasi tidak ada |
 | `EMAIL_SUDAH_TERVERIFIKASI` | 409 | kirim ulang verifikasi untuk akun yang sudah terverifikasi |
-| `TAGIHAN_BELUM_LUNAS` | 409 | user masih punya tagihan tambahan belum lunas |
+| `TAGIHAN_BELUM_LUNAS` | 409 | user masih punya tagihan tambahan belum lunas (pesanan baru, atau review pesanan itu) |
 | `PESANAN_MENUNGGU_ADA` | 409 | sudah ada satu pesanan menunggu pembayaran |
 | `UNIT_TIDAK_TERSEDIA` | 409 | tidak ada unit tipe itu pada tanggal tersebut |
 | `TRANSMISI_TIDAK_TERSEDIA` | 422 | lepas kunci: tipe masih punya unit kosong, tetapi bukan transmisi yang dipilih (pesan baru, bayar ulang, perpanjang) |

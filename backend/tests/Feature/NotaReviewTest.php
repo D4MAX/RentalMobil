@@ -96,6 +96,23 @@ class NotaReviewTest extends TestCase
 
     // ---------------------------------------------------------------- review
 
+    public function test_review_ditolak_selama_tagihan_tambahan_belum_lunas(): void
+    {
+        [$budi, $token] = $this->buatPelanggan();
+        $p = $this->buatPesanan($budi, $this->buatTipe(1), ['status' => 'selesai']);
+        $tagihan = Pembayaran::create(['id_pemesanan' => $p->id_pemesanan, 'jenis' => 'tambahan', 'jumlah' => 50000, 'status' => 'menunggu']);
+        $pesan = 'Selesaikan dulu tagihan tambahan sebelum memberi penilaian.';
+
+        $this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->assertJsonPath('data.aksi.bisa_review', false)->assertJsonPath('data.aksi.alasan_review', $pesan);
+        $this->sebagai($token, 'POST', self::API."/{$p->id_pemesanan}/review", ['rating' => 5])->assertStatus(409)
+            ->assertJsonPath('code', 'TAGIHAN_BELUM_LUNAS')->assertJsonPath('message', $pesan);
+        $this->assertSame(0, Review::count());
+
+        $tagihan->update(['status' => 'lunas', 'metode' => 'tunai', 'tgl_bayar' => now()]);
+        $this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->assertJsonPath('data.aksi.bisa_review', true)->assertJsonPath('data.aksi.alasan_review', null);
+        $this->sebagai($token, 'POST', self::API."/{$p->id_pemesanan}/review", ['rating' => 5])->assertCreated();
+    }
+
     public function test_beri_review_pesanan_selesai_sekali_saja_dan_tersembunyi_di_katalog(): void
     {
         [$budi, $token] = $this->buatPelanggan();
