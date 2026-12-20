@@ -26,28 +26,56 @@
   color: #666;
 }
 
-/* ===== FOTO MOBIL (klik foto kecil untuk memperbesar, tanpa JavaScript) =====
-   Radio tersembunyi harus berada sebelum .foto-besar dan .galeri-kecil. */
-.h-pesan .radio-foto {
-  display: none;
-}
-.h-pesan .fu {
-  display: none;
-  width: 100%;
+/* ===== FOTO MOBIL (components/pesan/Galeri.jsx): tombol geser, foto kecil, geser otomatis ===== */
+.h-pesan .foto-besar {
+  position: relative;
   height: 260px; /* TINGGI foto utama: ubah angka ini */
-  object-fit: contain;
   border-radius: 12px;
+  overflow: hidden;
   background: linear-gradient(135deg, #fbe6d3, #f0b98a);
 }
-.h-pesan #foto0:checked ~ .foto-besar .fu0,
-.h-pesan #foto1:checked ~ .foto-besar .fu1,
-.h-pesan #foto2:checked ~ .foto-besar .fu2,
-.h-pesan #foto3:checked ~ .foto-besar .fu3,
-.h-pesan #foto4:checked ~ .foto-besar .fu4,
-.h-pesan #foto5:checked ~ .foto-besar .fu5,
-.h-pesan #foto6:checked ~ .foto-besar .fu6,
-.h-pesan #foto7:checked ~ .foto-besar .fu7 {
-  display: block;
+.h-pesan .fu {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity .45s ease;
+}
+.h-pesan .fu.tampil { opacity: 1; }
+.h-pesan .geser {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .88);
+  color: #3a1e0f;
+  box-shadow: 0 2px 10px rgba(58, 30, 15, .18);
+  cursor: pointer;
+  transition: background-color .15s ease, scale .15s ease;
+}
+.h-pesan .geser.kiri { left: 12px; }
+.h-pesan .geser.kanan { right: 12px; }
+.h-pesan .geser:focus-visible, .h-pesan .kecil-foto:focus-visible { outline: 2px solid #dc6e27; outline-offset: 2px; }
+.h-pesan .geser:active { scale: .94; }
+@media (hover: hover) { .h-pesan .geser:hover { background: #fff; color: #dc6e27; } }
+.h-pesan .hitung-foto {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(43, 26, 16, .65);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .h-pesan .galeri-kecil {
   display: grid;
@@ -57,11 +85,17 @@
 }
 .h-pesan .kecil-foto {
   display: block;
+  padding: 0;
   cursor: pointer;
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid transparent;
+  background: none;
+  opacity: .7;
+  transition: opacity .15s ease, border-color .15s ease;
 }
+.h-pesan .kecil-foto.dipilih { border-color: #dc6e27; opacity: 1; }
+@media (hover: hover) { .h-pesan .kecil-foto:hover { opacity: 1; } }
 .h-pesan .kecil-foto img {
   width: 100%;
   height: 70px; /* TINGGI foto kecil: ubah angka ini */
@@ -69,15 +103,8 @@
   display: block;
   background: #e8a672;
 }
-.h-pesan #foto0:checked ~ .galeri-kecil .kf0,
-.h-pesan #foto1:checked ~ .galeri-kecil .kf1,
-.h-pesan #foto2:checked ~ .galeri-kecil .kf2,
-.h-pesan #foto3:checked ~ .galeri-kecil .kf3,
-.h-pesan #foto4:checked ~ .galeri-kecil .kf4,
-.h-pesan #foto5:checked ~ .galeri-kecil .kf5,
-.h-pesan #foto6:checked ~ .galeri-kecil .kf6,
-.h-pesan #foto7:checked ~ .galeri-kecil .kf7 {
-  border-color: #dc6e27;
+@media (prefers-reduced-motion: reduce) {
+  .h-pesan .fu, .h-pesan .geser, .h-pesan .kecil-foto { transition: none; }
 }
 
 /* ===== FORM ===== */

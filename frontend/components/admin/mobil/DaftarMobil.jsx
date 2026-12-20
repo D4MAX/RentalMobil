@@ -134,18 +134,19 @@ export default function DaftarMobil() {
                   <td className="angka">{harga(t.harga_lepas_kunci_manual)}</td>
                   <td className="angka">{harga(t.harga_lepas_kunci_matic)}</td>
                   <td>
-                    <Link href={`/admin/kelola-mobil/tipe/${t.id}`} className="tautan">
+                    <Link href={`/admin/kelola-mobil/tipe/${t.id}`} className="tautan nowrap">
                       {t.jumlah_unit} unit
                     </Link>
                   </td>
                   <td>
-                    <Link href={`/admin/kelola-mobil/tipe/${t.id}/ubah`} className="tautan">
-                      Ubah
-                    </Link>
-                    {" · "}
-                    <button type="button" className="tautan" onClick={() => hapusTipe(t)}>
-                      <Trash size={16} aria-hidden="true" /> Hapus
-                    </button>
+                    <div className="aksi-sejajar">
+                      <Link href={`/admin/kelola-mobil/tipe/${t.id}/ubah`} className="tautan">
+                        Ubah
+                      </Link>
+                      <button type="button" className="tautan" onClick={() => hapusTipe(t)}>
+                        <Trash size={16} aria-hidden="true" /> Hapus
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -179,20 +179,6 @@ export async function unduh(path, namaBerkas = "dokumen.pdf", query) {
   setTimeout(() => URL.revokeObjectURL(tautan), 10000);
 }
 
-/** Buka PDF di tab baru (untuk dilihat atau dicetak). Tab dibuka lebih dulu agar tidak diblokir pop-up blocker. */
-export async function bukaPdf(path, query) {
-  const tab = window.open("", "_blank");
-  try {
-    const tautan = URL.createObjectURL(await ambilPdf(path, query));
-    if (tab) tab.location.href = tautan;
-    else window.location.href = tautan;
-    setTimeout(() => URL.revokeObjectURL(tautan), 60000);
-  } catch (err) {
-    tab?.close();
-    throw err;
-  }
-}
-
 /** Alamat tujuan setelah login berhasil. */
 export function tujuanSetelahLogin(data) {
   return data.user.role === "admin" ? "/admin/dashboard" : "/";

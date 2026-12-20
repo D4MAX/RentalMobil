@@ -5,6 +5,8 @@ export {
   ArrowLeft,
   ArrowRight,
   CalendarBlank,
+  CaretLeft,
+  CaretRight,
   CalendarCheck,
   Camera,
   Car,

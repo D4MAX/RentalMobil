@@ -67,7 +67,6 @@ export default function Servis() {
   const daftarTipe = [...new Map(unit.map((u) => [String(u.tipe_id), u.tipe_nama])).entries()];
   const uPilih = unit.find((u) => String(u.id_kendaraan) === idUnit);
   const unitTipe = unit.filter((u) => String(u.tipe_id) === tipe);
-  const terhalang = unitTipe.filter(halangan);
   const uSelesai = pilih && unit.find((u) => u.id_kendaraan === pilih.id_kendaraan);
 
   function beres(teks) {
@@ -81,7 +80,7 @@ export default function Servis() {
     const f = document.getElementById("form-catat");
     const v = (n) => f.elements[n].value.trim();
     const body = {
-      id_kendaraan: parseInt(v("id_kendaraan"), 10),
+      id_kendaraan: parseInt(f.elements.id_kendaraan?.value, 10) || null,
       jenis_servis: jenis === "Lainnya" ? v("jenis_lain") : jenis,
       tingkat_servis: v("tingkat_servis"),
       tgl_perawatan: v("tgl_perawatan"),
@@ -91,6 +90,12 @@ export default function Servis() {
       konfirmasi,
     };
     await catat.kirim(async () => {
+      // Radio nonaktif tidak ikut validasi browser, jadi cek sendiri bila semua unit tipe ini terhalang.
+      if (!body.id_kendaraan)
+        throw new ApiError(422, {
+          message: "Pilih unit yang akan diservis.",
+          errors: { id_kendaraan: ["Pilih unit yang tersedia. Unit yang sedang disewa atau diservis tidak bisa dipilih."] },
+        });
       try {
         await api.post("/admin/servis", { json: body });
       } catch (err) {
@@ -395,7 +400,7 @@ export default function Servis() {
               </button>
             </>
           )}
-          <div className="kolom-2">
+          <div className="kolom-3">
             <div>
               <label htmlFor="tipe-unit">Tipe mobil</label>
               <select
@@ -415,39 +420,6 @@ export default function Servis() {
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label htmlFor="unit">Unit</label>
-              <select
-                id="unit"
-                name="id_kendaraan"
-                required
-                disabled={!tipe}
-                value={idUnit}
-                onChange={(e) => {
-                  setIdUnit(e.target.value);
-                  setTerdampak(null);
-                }}
-              >
-                <option value="">Pilih unit</option>
-                {unitTipe.map((u) => (
-                  <option key={u.id_kendaraan} value={u.id_kendaraan} disabled={!!halangan(u)}>
-                    {u.plat_nomor}
-                    {halangan(u) ? ` (s${halangan(u).slice(1)})` : ""}
-                  </option>
-                ))}
-              </select>
-              {terhalang.length > 0 && (
-                <ul className="unit-terhalang">
-                  {terhalang.map((u) => (
-                    <li key={u.id_kendaraan}>
-                      <Plat>{u.plat_nomor}</Plat>{" "}
-                      <Badge jenis={halangan(u).startsWith("Sedang disewa") ? "disewa" : "segera"}>{halangan(u)}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <GalatKolom galat={catat.galat} nama="id_kendaraan" />
             </div>
             <div>
               <label htmlFor="jenis">Jenis servis</label>
@@ -482,6 +454,47 @@ export default function Servis() {
                 ))}
               </select>
             </div>
+          </div>
+          <fieldset className="pilih-plat">
+            <legend>Unit</legend>
+            {!tipe ? (
+              <p className="pilih-plat-kosong">Pilih tipe mobil dulu, unitnya muncul di sini.</p>
+            ) : (
+              <div className="pilih-plat-grid">
+                {unitTipe.map((u) => {
+                  const h = halangan(u);
+                  const [label, jenisBadge] = PENGINGAT[u.status] || [u.status, ""];
+                  return (
+                    <label key={u.id_kendaraan} className="kartu-plat" aria-disabled={h ? "true" : undefined}>
+                      <input
+                        type="radio"
+                        name="id_kendaraan"
+                        value={u.id_kendaraan}
+                        required
+                        disabled={!!h}
+                        checked={idUnit === String(u.id_kendaraan)}
+                        onChange={(e) => {
+                          setIdUnit(e.target.value);
+                          setTerdampak(null);
+                        }}
+                      />
+                      <span className="kartu-plat-atas">
+                        <Plat>{u.plat_nomor}</Plat>
+                        <span className="kartu-plat-km">{km(u.km_terakhir)}</span>
+                      </span>
+                      {h ? (
+                        <Badge jenis={h.startsWith("Sedang disewa") ? "disewa" : "segera"}>{h}</Badge>
+                      ) : (
+                        <Badge jenis={jenisBadge}>{label}</Badge>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <GalatKolom galat={catat.galat} nama="id_kendaraan" />
+          </fieldset>
+          <div className="kolom-3">
             <div>
               <label htmlFor="tgl">Tanggal masuk</label>
               <input
@@ -511,8 +524,9 @@ export default function Servis() {
                 defaultValue={uPilih?.km_terakhir ?? ""}
               />
               <p className="hint">
-                Tidak boleh lebih kecil dari odometer terakhir
-                {uPilih?.km_terakhir != null ? ` (${km(uPilih.km_terakhir)})` : ""}.
+                {uPilih?.km_terakhir != null
+                  ? `Minimal ${km(uPilih.km_terakhir)} (odometer terakhir).`
+                  : "Tidak boleh lebih kecil dari odometer terakhir."}
               </p>
               <GalatKolom galat={catat.galat} nama="km_saat_ini" />
             </div>
@@ -546,7 +560,7 @@ export default function Servis() {
             <form onSubmit={onSelesai} key={pilih.id}>
               <AlertGalat galat={selesai.galat} />
               <span className="label-grup">Komponen yang dikerjakan</span>
-              <div className="kolom-2">
+              <div className="kolom-4">
                 {KOMPONEN.concat("Lainnya").map((k, i) => (
                   <div className="cek" key={k}>
                     <input

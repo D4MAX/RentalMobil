@@ -14,6 +14,21 @@ import Rangka from "@/components/ui/Rangka";
 import Tahapan from "@/components/Tahapan";
 import FormNilai from "@/components/riwayat/FormNilai";
 
+// Data pesanan tidak memuat thumbnail tipe, jadi diambil dari GET /katalog/tipe/{id} sekali per tipe.
+// Galat (mis. tipe sudah dihapus) disimpan sebagai null supaya kartu memakai gambar cadangan.
+const thumbTipe = new Map();
+function ambilThumb(id) {
+  if (!thumbTipe.has(id))
+    thumbTipe.set(
+      id,
+      api.get(`/katalog/tipe/${id}`).then(
+        (r) => r.data?.thumbnail || null,
+        () => null,
+      ),
+    );
+  return thumbTipe.get(id);
+}
+
 // Riwayat pemesanan pelanggan dari GET /pemesanan?tab=berlangsung|riwayat (10 per halaman).
 export default function Riwayat() {
   return (
@@ -49,7 +64,9 @@ function DaftarTab({ tab }) {
       semua.push(...res.data);
       meta = res.meta || {};
     }
-    return { semua, ada_lagi: meta.page * meta.per_page < meta.total };
+    const id = [...new Set(semua.map((p) => p.tipe?.id).filter(Boolean))];
+    const thumb = Object.fromEntries(await Promise.all(id.map(async (i) => [i, await ambilThumb(i)])));
+    return { semua, thumb, ada_lagi: meta.page * meta.per_page < meta.total };
   }, [tab, halaman]);
 
   if (awal) return <Rangka label="Memuat pesanan" baris={3} polos kartu />;
@@ -79,7 +96,7 @@ function DaftarTab({ tab }) {
   return (
     <>
       {data.semua.map((p) => (
-        <KartuPesanan key={p.id} p={p} />
+        <KartuPesanan key={p.id} p={p} thumbnail={data.thumb[p.tipe?.id]} />
       ))}
       {data.ada_lagi && (
         <button className="btn garis blok" type="button" disabled={memuat} onClick={() => setHalaman((h) => h + 1)}>
@@ -100,11 +117,11 @@ const AKSI = {
   pesan_lagi: () => ({ href: "/katalog", label: "Pesan lagi", kelas: "btn sm garis" }),
 };
 
-function KartuPesanan({ p }) {
+function KartuPesanan({ p, thumbnail }) {
   const aksi = AKSI[p.aksi_utama]?.(p);
   return (
     <div className="kartu">
-      <img src={fotoKartu({ nama: p.tipe.nama, foto: p.tipe.foto || [] }, p.jenis_sewa)} alt={namaTipe(p.tipe)} />
+      <img src={fotoKartu({ nama: p.tipe.nama, thumbnail, foto: p.tipe.foto || [] }, p.jenis_sewa)} alt={namaTipe(p.tipe)} />
       <div className="detail">
         <b>{namaTipe(p.tipe)}</b> · {p.nomor}{" "}
         <Badge status={p.status} label={p.label_status_tampilan} peringatan={p.tagihan_tambahan_belum_lunas} />

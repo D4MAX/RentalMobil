@@ -581,8 +581,90 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 
 /* saringan status di dalam kartu tabel (laporan): tanpa kotak sendiri */
 .h-admin .saring.dalam { padding: 0; margin: 4px 0 16px; }
-.h-admin .unit-terhalang { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
-.h-admin .unit-terhalang li { display: flex; align-items: center; gap: 6px; }
+
+/* ===== Dropdown (semua select admin dan pelanggan) =====
+   Tampilan tertutup: sudut lembut, panah cokelat bulat, hover hangat. Berlaku di semua browser.
+   Browser yang mendukung appearance: base-select (Chrome 135+) juga menggaya daftar yang terbuka. */
+.h-admin select, .h-umum select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; border-radius: 10px; padding-right: 40px;
+  background: #fffdfa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23b9571a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 15px center;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.h-umum select { min-height: 44px; border-color: #8f8578; }
+.h-admin select:disabled, .h-umum select:disabled { background-color: #f3eee8; color: #8f8578; cursor: not-allowed; }
+@media (hover: hover) {
+  .h-admin select:hover:not(:disabled):not(:focus), .h-umum select:hover:not(:disabled):not(:focus) { border-color: #6b6259; background-color: #fff6ee; }
+}
+@supports (appearance: base-select) {
+  .h-admin select, .h-umum select { appearance: base-select; display: flex; align-items: center; gap: 10px; padding-right: 14px; background-image: none; }
+  .h-admin select::picker(select), .h-umum select::picker(select) {
+    appearance: base-select; margin-top: 6px; padding: 6px; max-height: min(340px, 60vh);
+    border: 1px solid #ead9c8; border-radius: 14px; background: #fff;
+    box-shadow: 0 14px 36px rgba(58, 30, 15, .16), 0 2px 6px rgba(58, 30, 15, .08);
+    opacity: 1; translate: 0 0; transition: opacity .16s ease, translate .16s ease, display .16s allow-discrete, overlay .16s allow-discrete;
+  }
+  @starting-style { .h-admin select:open::picker(select), .h-umum select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
+  .h-admin select::picker-icon, .h-umum select::picker-icon {
+    content: ""; margin-left: auto; width: 12px; height: 8px; flex: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23b9571a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center; transition: rotate .18s ease;
+  }
+  .h-admin select:open::picker-icon, .h-umum select:open::picker-icon { rotate: 180deg; }
+  .h-admin select:open, .h-umum select:open { border-color: #dc6e27; }
+  .h-admin option, .h-umum option { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; font-size: 14px; color: #2b1a10; cursor: pointer; }
+  .h-admin option:hover, .h-admin option:focus-visible, .h-umum option:hover, .h-umum option:focus-visible { background: #fdf1e6; outline: none; }
+  .h-admin option:checked, .h-umum option:checked { background: #fbe6d3; color: #9c4713; font-weight: 600; }
+  .h-admin option::checkmark, .h-umum option::checkmark { order: 1; margin-left: auto; color: #dc6e27; }
+  .h-admin option:disabled, .h-umum option:disabled { color: #a39a90; background: none; cursor: not-allowed; }
+  .h-admin option[value=""], .h-umum option[value=""] { color: #6b6259; }
+}
+/* Halaman dengan aturan select sendiri (katalog, pesan, form akun) memberi padding seragam: sisakan ruang panah. */
+.h-umum.h-katalog select, .h-umum.h-pesan select, .h-umum .form-umum select { padding-right: 40px; border-radius: 10px; }
+@supports (appearance: base-select) { .h-umum.h-katalog select, .h-umum.h-pesan select, .h-umum .form-umum select { padding-right: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .h-admin select, .h-umum select, .h-admin select::picker(select), .h-umum select::picker(select), .h-admin select::picker-icon, .h-umum select::picker-icon { transition: none; }
+}
+
+/* ===== Modal: di desktop lebih lega supaya isian tidak menumpuk satu kolom ===== */
+.h-admin .modal .isi { width: 540px; }
+.h-admin .modal .isi.lebar { width: min(980px, 94vw); padding: 26px 32px; }
+/* Desktop dengan tinggi cukup: modal lebar tampil utuh tanpa scroll; layar pendek tetap bisa digulir agar tidak terpotong. */
+@media (min-width: 900px) and (min-height: 700px) { .h-admin .modal .isi.lebar { max-height: none; overflow: visible; } }
+.h-admin .modal .isi.lebar textarea { min-height: 56px; }
+.h-umum .modal .isi { width: 500px; }
+.h-admin .modal .isi.lebar .kolom-3, .h-admin .modal .isi.lebar .kolom-4 { gap: 0 20px; }
+
+/* ===== Pilih plat (Catat servis): kartu per unit, bukan dropdown ===== */
+.h-admin .pilih-plat { border: 0; padding: 0; margin: 4px 0 16px; min-width: 0; }
+.h-admin .pilih-plat legend { padding: 0; margin-bottom: 8px; font-weight: 500; font-size: 13px; }
+.h-admin .pilih-plat-kosong { margin: 0; padding: 22px 16px; border: 2px dashed #e6d3c3; border-radius: 12px; background: #fffaf5; color: #6b6259; font-size: 14px; text-align: center; }
+.h-admin .pilih-plat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.h-admin .kartu-plat {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 12px 40px 12px 14px; border: 1.5px solid #e6d3c3; border-radius: 12px; background: #fff;
+  font-weight: 400; font-size: 14px; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.h-admin .kartu-plat input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.h-admin .kartu-plat .plat { font-size: 15px; }
+.h-admin .kartu-plat .badge { white-space: normal; line-height: 1.4; padding: 2px 10px; }
+.h-admin .kartu-plat-atas { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.h-admin .kartu-plat-km { font-size: 13px; color: #6b6259; }
+.h-admin .kartu-plat::after {
+  content: ""; position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; box-sizing: border-box;
+  border: 1.5px solid #cfc0b1; border-radius: 50%; background: #fff center / 11px no-repeat;
+}
+.h-admin .kartu-plat:has(input:checked) { border-color: #dc6e27; background: #fdf3ea; box-shadow: 0 0 0 3px rgba(220, 110, 39, .18); }
+.h-admin .kartu-plat:has(input:checked)::after {
+  border-color: #dc6e27; background-color: #dc6e27;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.h-admin .kartu-plat:has(input:focus-visible) { outline: 2px solid #dc6e27; outline-offset: 2px; }
+.h-admin .kartu-plat[aria-disabled] { cursor: not-allowed; border-style: dashed; background: #f7f3ee; color: #8f8578; }
+.h-admin .kartu-plat[aria-disabled]::after { display: none; }
+.h-admin .kartu-plat[aria-disabled] .plat { opacity: .55; }
+@media (hover: hover) { .h-admin .kartu-plat:not([aria-disabled]):not(:has(input:checked)):hover { border-color: #dc6e27; background: #fffaf5; } }
+@media (prefers-reduced-motion: reduce) { .h-admin .kartu-plat { transition: none; } }
 .h-umum .nilai-terkunci { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 320px; }
 .h-umum .nilai-terkunci small { font-size: 13px; line-height: 1.4; }
 .h-umum .nilai-terkunci .btn:disabled { cursor: not-allowed; }
+.h-admin .aksi-sejajar { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.h-admin .nowrap { white-space: nowrap; }
