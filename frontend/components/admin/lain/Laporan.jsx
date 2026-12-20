@@ -98,19 +98,19 @@ export default function Laporan() {
               <div className="angka">{data.ringkasan.jumlah_dibatalkan}</div>
             </div>
           </div>
-          <nav className="kartu saring jarak" aria-label="Tampilkan status">
-            <span className="label">Tampilkan status</span>
-            <Link href={alamat("")} className={status ? "semua" : "semua aktif"}>
-              Semua {data.jumlahSemua}
-            </Link>
-            {Object.entries(data.perStatus || {}).map(([k, n]) => (
-              <Link key={k} href={alamat(k)} className={status === k ? "aktif" : undefined}>
-                {st(k).label} {n}
-              </Link>
-            ))}
-          </nav>
-          <section className="kartu">
+          <section className="kartu jarak">
             <h2>Pesanan pada periode ini</h2>
+            <nav className="saring dalam" aria-label="Tampilkan status">
+              <span className="label">Tampilkan status</span>
+              <Link href={alamat("")} className={status ? "semua" : "semua aktif"}>
+                Semua {data.jumlahSemua}
+              </Link>
+              {Object.entries(data.perStatus || {}).map(([k, n]) => (
+                <Link key={k} href={alamat(k)} className={status === k ? "aktif" : undefined}>
+                  {st(k).label} {n}
+                </Link>
+              ))}
+            </nav>
             {!data.data.length ? (
               <Kosong Ikon={ChartBar} teks="Tidak ada pesanan pada periode ini." />
             ) : (

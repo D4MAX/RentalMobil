@@ -15,9 +15,15 @@ import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
 import Kosong from "@/components/ui/Kosong";
 import Rangka from "@/components/ui/Rangka";
+import InputRupiah from "@/components/ui/InputRupiah";
 
 const TINGKAT = { ringan: "Ringan", sedang: "Sedang", perlu_bengkel: "Perlu bengkel" };
-const PENGINGAT = { sedang_diservis: ["Sedang diservis", "segera"], perlu_servis: ["Perlu servis", "perlu"], segera: ["Segera", "segera"], aman: ["Aman", "aman"] };
+const PENGINGAT = {
+  sedang_diservis: ["Sedang diservis", "segera"],
+  perlu_servis: ["Perlu servis", "perlu"],
+  segera: ["Segera", "segera"],
+  aman: ["Aman", "aman"],
+};
 const KOMPONEN = ["Oli mesin", "Filter oli", "Filter udara", "Rem", "Ban", "Aki", "Kampas kopling"];
 const sedangServis = (s) => s === "dalam_servis" || s === "dalam_perawatan";
 const km = (n) => (n == null ? "-" : `${Number(n).toLocaleString("id-ID")} km`);
@@ -178,7 +184,12 @@ export default function Servis() {
               {!sedang.length && (
                 <tr>
                   <td colSpan={7}>
-                    <Kosong Ikon={Wrench} teks="Tidak ada unit yang sedang diservis." href="#catat-servis" aksi="Catat servis" />
+                    <Kosong
+                      Ikon={Wrench}
+                      teks="Tidak ada unit yang sedang diservis."
+                      href="#catat-servis"
+                      aksi="Catat servis"
+                    />
                   </td>
                 </tr>
               )}
@@ -239,41 +250,43 @@ export default function Servis() {
                   </td>
                 </tr>
               )}
-              {unit.filter((u) => !sedangServis(u.status_unit) && u.status !== "sedang_diservis").map((u) => {
-                const [label, jenis] = PENGINGAT[u.status] || [u.status, ""];
-                return (
-                  <tr key={u.id_kendaraan}>
-                    <td>
-                      <Unit s={u} />
-                    </td>
-                    <td className="angka">{km(u.km_terakhir)}</td>
-                    <td className="angka">{u.servis_terakhir ? tgl(u.servis_terakhir) : "Belum pernah"}</td>
-                    <td className="angka">
-                      {km(u.km_berikutnya)}
-                      {u.tgl_berikutnya && (
-                        <>
-                          <br />
-                          <span className="kecil abu">atau {tgl(u.tgl_berikutnya)}</span>
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      <Badge jenis={jenis}>
-                        {label}
-                        {u.status === "segera" && u.sisa_km > 0
-                          ? `, ${Number(u.sisa_km).toLocaleString("id-ID")} km lagi`
-                          : ""}
-                      </Badge>
-                      {u.sedang_disewa && (
-                        <>
-                          {" "}
-                          <Badge jenis="disewa">Disewa, servis saat kembali</Badge>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {unit
+                .filter((u) => !sedangServis(u.status_unit) && u.status !== "sedang_diservis")
+                .map((u) => {
+                  const [label, jenis] = PENGINGAT[u.status] || [u.status, ""];
+                  return (
+                    <tr key={u.id_kendaraan}>
+                      <td>
+                        <Unit s={u} />
+                      </td>
+                      <td className="angka">{km(u.km_terakhir)}</td>
+                      <td className="angka">{u.servis_terakhir ? tgl(u.servis_terakhir) : "Belum pernah"}</td>
+                      <td className="angka">
+                        {km(u.km_berikutnya)}
+                        {u.tgl_berikutnya && (
+                          <>
+                            <br />
+                            <span className="kecil abu">atau {tgl(u.tgl_berikutnya)}</span>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <Badge jenis={jenis}>
+                          {label}
+                          {u.status === "segera" && u.sisa_km > 0
+                            ? `, ${Number(u.sisa_km).toLocaleString("id-ID")} km lagi`
+                            : ""}
+                        </Badge>
+                        {u.sedang_disewa && (
+                          <>
+                            {" "}
+                            <Badge jenis="disewa">Disewa, servis saat kembali</Badge>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
@@ -298,7 +311,9 @@ export default function Servis() {
           </div>
         </form>
         {interval.galat && !interval.galat.errors && <div className="alert galat">{interval.galat.message}</div>}
-        <p className="hint">Servis berikutnya jatuh tempo sesuai interval km atau 6 bulan, mana yang lebih dulu.</p>
+        <p className="hint" style={{ marginTop: "12px" }}>
+          Servis berikutnya jatuh tempo sesuai interval km atau 6 bulan, mana yang lebih dulu.
+        </p>
       </section>
       <section className="kartu">
         <h2>Riwayat servis</h2>
@@ -346,9 +361,7 @@ export default function Servis() {
           </table>
         </div>
         <p className="hint">Biaya bengkel: ongkos yang dibayar perusahaan ke bengkel.</p>
-        <p className="hint">
-          Biaya ditagih ke penyewa: terisi otomatis dari taksiran kerusakan saat pengembalian.
-        </p>
+        <p className="hint">Biaya ditagih ke penyewa: terisi otomatis dari taksiran kerusakan saat pengembalian.</p>
       </section>
 
       <Modal id="catat-servis" label="Catat servis" kelas="lebar">
@@ -405,12 +418,14 @@ export default function Servis() {
                 }}
               >
                 <option value="">Pilih unit</option>
-                {unit.filter((u) => String(u.tipe_id) === tipe).map((u) => (
-                  <option key={u.id_kendaraan} value={u.id_kendaraan} disabled={sedangServis(u.status_unit)}>
-                    {u.plat_nomor}
-                    {sedangServis(u.status_unit) ? " (sedang diservis)" : ""}
-                  </option>
-                ))}
+                {unit
+                  .filter((u) => String(u.tipe_id) === tipe)
+                  .map((u) => (
+                    <option key={u.id_kendaraan} value={u.id_kendaraan} disabled={sedangServis(u.status_unit)}>
+                      {u.plat_nomor}
+                      {sedangServis(u.status_unit) ? " (sedang diservis)" : ""}
+                    </option>
+                  ))}
               </select>
               <GalatKolom galat={catat.galat} nama="id_kendaraan" />
             </div>
@@ -536,7 +551,7 @@ export default function Servis() {
               <div className="kolom-2">
                 <div>
                   <label htmlFor="bk">Biaya bengkel (Rp)</label>
-                  <input id="bk" name="biaya_bengkel" type="number" min="0" step="1000" required />
+                  <InputRupiah id="bk" name="biaya_bengkel" required />
                   <p className="hint">Biaya bengkel: ongkos yang dibayar perusahaan ke bengkel.</p>
                   <GalatKolom galat={selesai.galat} nama="biaya_bengkel" />
                 </div>

@@ -279,11 +279,8 @@
 .h-admin .form-rapi .isi-satuan input { padding-right: 48px; }
 .h-admin .form-rapi .satuan { position: absolute; right: 14px; top: 3px; height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: #6b6259; pointer-events: none; }
 
-/* bilah aksi menempel di bawah layar; berada di alur halaman, jadi isian terakhir tak tertutup */
-.h-admin .form-rapi .bilah-aksi {
-  position: sticky; bottom: 0; z-index: 20; justify-content: flex-end; margin-top: 4px; padding: 12px 20px;
-  background: #fff; border: 1px solid #e3ddd4; border-radius: 12px 12px 0 0; box-shadow: 0 -2px 8px rgba(40, 25, 10, .08);
-}
+/* bilah aksi: tombol saja di kanan bawah form, tanpa latar */
+.h-admin .form-rapi .bilah-aksi { justify-content: flex-end; gap: 12px; margin-top: 8px; padding: 0; }
 .h-admin .form-rapi .bilah-aksi .btn {
   min-width: 120px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
@@ -291,7 +288,7 @@
 .h-admin .form-rapi .bilah-aksi .btn:active { transform: translateY(1px) scale(.98); }
 .h-admin .form-rapi .bilah-aksi .btn:focus-visible { outline: 2px solid #1f1a16; outline-offset: 2px; }
 @media (max-width: 600px) {
-  .h-admin .form-rapi .bilah-aksi { padding: 10px 12px; gap: 8px; }
+  .h-admin .form-rapi .bilah-aksi { gap: 8px; }
   .h-admin .form-rapi .bilah-aksi .btn { flex: 1 1 0; min-width: 0; }
   .h-admin .form-rapi .info-tipe .tautan { margin-left: 0; }
 }
@@ -347,7 +344,6 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 @media (hover: hover) { .h-admin a.kartu.stat:hover { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(40, 25, 10, .14); } }
 
 /* tabel: header lengket, baris belang halus, hover, sel lega */
-.h-admin .tabel-bungkus { max-height: 70vh; overflow: auto; }
 .h-admin .tabel th, .h-admin .tabel td { padding: 12px 14px; vertical-align: middle; }
 .h-admin .tabel thead th { position: sticky; top: 0; z-index: 1; background: #faf6f0; border-bottom: 0; box-shadow: inset 0 -1px 0 #e3ddd4; }
 .h-admin .tabel tbody td { transition: background-color .15s ease; }
@@ -385,13 +381,12 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
   .h-admin .btn:active { transform: none; }
 }
 
-/* Tabel yang tumbuh sesuai isi (daftar tipe, tabel unit): halaman yang menggulir, header menempel di atas viewport.
-   Pembungkus tidak boleh overflow di layar lebar (sticky gagal bila ada leluhur overflow). Di bawah 1300 px tabel daftar tipe
-   (11 kolom) lebih lebar dari layar, jadi gulir samping dipertahankan di dalam pembungkus (bukan di halaman) dan sticky dimatikan. */
-.h-admin .tabel-bungkus.tabel-tumbuh { max-height: none; overflow: visible; }
+/* Semua tabel admin tumbuh sesuai isi: yang menggulir halaman, bukan kotak tabel; header menempel di atas viewport
+   (sticky gagal bila ada leluhur overflow). Di bawah 1300 px tabel lebar bisa melebihi layar, jadi hanya di situ
+   pembungkus boleh digeser ke samping (bukan halamannya) dan header lengket dimatikan. */
 @media (max-width: 1299px) {
-  .h-admin .tabel-bungkus.tabel-tumbuh { overflow-x: auto; }
-  .h-admin .tabel-bungkus.tabel-tumbuh .tabel thead th { position: static; }
+  .h-admin .tabel-bungkus { overflow-x: auto; }
+  .h-admin .tabel-bungkus .tabel thead th { position: static; }
 }
 
 /* ===== Tahap 9: halaman pelanggan (akun, pesan, riwayat, detail, pembayaran, nota, profil) ===== */
@@ -578,3 +573,14 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 
 /* status "dikonfirmasi": biru nila (7,61:1) dengan ikon CalendarCheck, beda dari "berjalan" (biru langit) dan "selesai" (hijau) */
 .h-admin .badge.dikonfirmasi, .h-umum .badge.dikonfirmasi { background: #e3e8fb; color: #2b3f97; }
+
+/* bagian Foto form tipe: sub-bagian thumbnail dan galeri dipisah garis; tombol tidak berdempet */
+.h-admin .sub-foto + .sub-foto { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e3ddd4; }
+.h-admin .daftar-foto { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 16px; }
+.h-admin .foto-lama .btn { min-height: 36px; }
+.h-admin .unggah-baris { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+.h-admin .unggah-baris input[type="file"] { flex: 1 1 260px; margin: 0; }
+.h-admin .unggah-baris .btn { min-height: 44px; min-width: 110px; justify-content: center; }
+
+/* saringan status di dalam kartu tabel (laporan): tanpa kotak sendiri */
+.h-admin .saring.dalam { padding: 0; margin: 4px 0 16px; }

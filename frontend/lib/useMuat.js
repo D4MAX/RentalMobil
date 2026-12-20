@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
 /**
- * Ambil data saat komponen tampil: { data, galat, memuat, muatUlang }.
+ * Ambil data saat komponen tampil: { data, galat, memuat, awal, muatUlang, ganti }.
  * ambilData: fungsi async yang mengembalikan data. kunci: daftar nilai; data diambil ulang bila berubah.
  */
 export function useMuat(ambilData, kunci = []) {
@@ -31,5 +31,7 @@ export function useMuat(ambilData, kunci = []) {
     // memuat pertama kali (belum ada data sama sekali)
     awal: memuat && hasil.kunci === null,
     muatUlang: () => setUlang((u) => u + 1),
+    // ganti data dengan data baru dari respons lain (mis. POST yang menjawab bentuk sama), tanpa mengambil ulang
+    ganti: (data) => setHasil({ kunci: kunciSekarang, data, galat: null }),
   };
 }

@@ -20,7 +20,6 @@ const PESAN_409 = {
   TAGIHAN_BELUM_LUNAS: "Anda masih punya tagihan tambahan yang belum lunas. Lunasi dulu sebelum memesan lagi.",
   PESANAN_MENUNGGU_ADA:
     "Anda masih punya satu pesanan yang menunggu pembayaran. Selesaikan atau batalkan dulu di Riwayat Pemesanan.",
-  UNIT_TIDAK_TERSEDIA: "Mobil sudah dipesan pada tanggal tersebut. Pilih tanggal lain atau mobil lain.",
   SOPIR_TIDAK_TERSEDIA: "Sopir tidak tersedia pada tanggal tersebut. Pilih tanggal lain atau sewa lepas kunci.",
 };
 const hurufAwal = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
@@ -62,6 +61,7 @@ function IsiFormPesan() {
   const [tipe, setTipe] = useState(null);
   const [galatMuat, setGalatMuat] = useState(null);
   const [kota, setKota] = useState(null);
+  const [segar, setSegar] = useState(0); // dinaikkan setelah galat ketersediaan supaya pilihan transmisi diperbarui
   const { sibuk, galat, setGalat, kirim } = useKirim();
 
   const klien = useKlien();
@@ -93,7 +93,7 @@ function IsiFormPesan() {
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, tgl, durasi]);
+  }, [id, tgl, durasi, segar]);
 
   // syarat jaminan lepas kunci bergantung domisili di profil
   useEffect(() => {
@@ -109,11 +109,8 @@ function IsiFormPesan() {
     if (siap && !akun) router.replace("/masuk?next=" + encodeURIComponent(`/pesan/${id}?${q}`));
   }, [siap, akun, id, q, router]);
 
-  // hanya transmisi yang punya tarif yang bisa dipilih
-  const pilihanTrans = useMemo(
-    () => (tipe ? ["manual", "matic"].filter((x) => tipe.tarif[`lepas_kunci_${x}`]) : []),
-    [tipe],
-  );
+  // hanya transmisi lepas kunci yang punya unit tersedia (BE: transmisi_tersedia) yang bisa dipilih
+  const pilihanTrans = useMemo(() => tipe?.transmisi_tersedia || [], [tipe]);
   const trans = pilihanTrans.includes(transmisi) ? transmisi : pilihanTrans[0] || "manual";
   const tarif = !tipe
     ? 0
@@ -135,7 +132,7 @@ function IsiFormPesan() {
   }
   if (!tipe) return <Rangka label="Memuat data mobil" baris={5} polos />;
 
-  const lk = ["manual", "matic"].filter((x) => tipe.tarif[`lepas_kunci_${x}`]);
+  const lk = pilihanTrans;
   const habis = tipe.sisa_unit === 0;
   const malang = kota !== null && MALANG_RAYA.includes(kota.trim().toLowerCase());
   const kembaliKeHasil =
@@ -190,6 +187,8 @@ function IsiFormPesan() {
         router.push(`/user/pesanan/${d.id}/bayar`);
       } catch (err) {
         if (err.status === 409 && PESAN_409[err.code]) err.message = PESAN_409[err.code];
+        // pesan dari BE dipakai apa adanya; muat ulang detail agar sisa unit dan transmisi terbaru tampil
+        if (["TRANSMISI_TIDAK_TERSEDIA", "UNIT_TIDAK_TERSEDIA"].includes(err.code)) setSegar((n) => n + 1);
         throw err;
       }
     });
@@ -221,7 +220,7 @@ function IsiFormPesan() {
                   hari.
                 </>
               ) : (
-                <b>Tidak disewakan lepas kunci.</b>
+                <b>Lepas kunci belum tersedia: belum ada unit manual atau matic yang bisa disewa lepas kunci.</b>
               )}
               {tipe.sisa_unit != null && ` Sisa ${tipe.sisa_unit} unit pada tanggal ini.`}
             </p>
@@ -354,15 +353,27 @@ function IsiFormPesan() {
                   id="trans"
                   name="transmisi"
                   required
-                  value={trans}
+                  value={pilihanTrans.length ? trans : ""}
                   onChange={(e) => setTransmisi(e.target.value)}
+                  disabled={!pilihanTrans.length}
+                  aria-describedby={pilihanTrans.length ? undefined : "trans-kosong"}
                 >
-                  {pilihanTrans.map((x) => (
-                    <option key={x} value={x}>
-                      {hurufAwal(x)}
-                    </option>
-                  ))}
+                  {pilihanTrans.length ? (
+                    pilihanTrans.map((x) => (
+                      <option key={x} value={x}>
+                        {hurufAwal(x)}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">Tidak tersedia</option>
+                  )}
                 </select>
+                {!pilihanTrans.length && (
+                  <p id="trans-kosong" className="hint">
+                    Belum ada unit lepas kunci (manual atau matic) untuk mobil ini. Pilih mobil lain atau sewa dengan
+                    sopir.
+                  </p>
+                )}
               </div>
               <div className="field">
                 <span className="label-grup">Cara terima unit</span>

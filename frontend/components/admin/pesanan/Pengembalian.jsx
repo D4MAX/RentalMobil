@@ -10,6 +10,7 @@ import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
 import { useMuat } from "@/lib/useMuat";
 import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
+import InputRupiah from "@/components/ui/InputRupiah";
 
 const PESAN_PERPANJANGAN =
   "Ada perpanjangan yang belum dibayar pelanggan, tunggu atau minta pelanggan menyelesaikannya.";
@@ -188,15 +189,7 @@ export default function Pengembalian() {
               </div>
               <div>
                 <label htmlFor="kurang">Biaya kekurangan BBM (Rp)</label>
-                <input
-                  id="kurang"
-                  name="biaya_kekurangan_bbm"
-                  type="number"
-                  min="0"
-                  step="1000"
-                  defaultValue="0"
-                  required
-                />
+                <InputRupiah id="kurang" name="biaya_kekurangan_bbm" defaultValue="0" required />
               </div>
               <div>
                 <label htmlFor="bersih">Kebersihan</label>
@@ -246,11 +239,8 @@ export default function Pengembalian() {
                       </td>
                       <td>
                         {rusak ? (
-                          <input
+                          <InputRupiah
                             name={`biaya[${b}]`}
-                            type="number"
-                            min="0"
-                            step="1000"
                             aria-label={`Biaya perbaikan ${n}`}
                             required
                           />
@@ -304,15 +294,12 @@ export default function Pengembalian() {
             {Object.entries(TAMBAHAN).map(([j, n]) => (
               <div key={j}>
                 <label htmlFor={`bt-${j}`}>{n}</label>
-                <input
+                <InputRupiah
                   id={`bt-${j}`}
                   name={`biaya_tambahan[${j}]`}
-                  type="number"
-                  min="0"
-                  step="1000"
                   placeholder="0"
                   value={tambahan[j] || ""}
-                  onChange={(e) => setTambahan({ ...tambahan, [j]: e.target.value })}
+                  onChange={(v) => setTambahan({ ...tambahan, [j]: v })}
                 />
                 <GalatKolom galat={g} nama={`biaya_tambahan[${j}]`} />
                 {Number(tambahan[j]) > 0 && (

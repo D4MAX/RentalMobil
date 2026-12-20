@@ -112,14 +112,16 @@ function KartuPesanan({ p }) {
         <br />
         {rentang(p.tgl_mulai, tglKembali(p.tgl_mulai, p.durasi))} · {p.durasi} hari · {rupiah(p.total_biaya)}
         <Tahapan status={p.status} />
-        {aksi && (
-          <Link className={aksi.kelas} href={aksi.href}>
-            {aksi.label}
+        <div className="aksi-kartu">
+          {aksi && (
+            <Link className={aksi.kelas} href={aksi.href}>
+              {aksi.label}
+            </Link>
+          )}
+          <Link className="tautan" href={`/user/pesanan/${p.id}`}>
+            Lihat detail
           </Link>
-        )}{" "}
-        <Link className="tautan" href={`/user/pesanan/${p.id}`}>
-          Lihat detail
-        </Link>
+        </div>
         {p.aksi_utama === "beri_review" && <FormNilai idPesanan={p.id} />}
       </div>
     </div>

@@ -18,10 +18,11 @@ export default function KartuMobil({ tipe, jenis, cari }) {
       <b className="oranye">{rupiah(nilai)}</b>/hari
     </span>
   );
-  // lepas kunci: satu baris per transmisi (hanya yang dipilih bila difilter), dengan sopir: satu harga
-  const barisTarif = (trans ? [trans] : ["manual", "matic"])
+  // lepas kunci: satu baris per transmisi tersedia (hanya yang dipilih bila difilter), dengan sopir: satu harga
+  const barisTarif = (tipe.transmisi_tersedia || [])
+    .filter((t) => !trans || t === trans)
     .map((t) => [t, tipe.tarif[`lepas_kunci_${t}`]])
-    .filter(([, nilai]) => nilai);
+    .filter(([, nilai]) => nilai != null);
 
   const sisa = tipe.sisa_unit;
   return (

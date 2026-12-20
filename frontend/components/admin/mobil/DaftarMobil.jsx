@@ -81,7 +81,7 @@ export default function DaftarMobil() {
           Tarif per hari. Unit mobil dikelola di dalam tipenya: klik jumlah unit atau Ubah. Tipe yang masih punya unit
           atau pemesanan tidak bisa dihapus.
         </p>
-        <div className="tabel-bungkus tabel-tumbuh">
+        <div className="tabel-bungkus">
           <table className="tabel">
             <thead>
               <tr>
@@ -118,6 +118,7 @@ export default function DaftarMobil() {
                     <img
                       className="thumb"
                       src={
+                        t.thumbnail ||
                         t.foto?.[0]?.url ||
                         fotoKartu({ nama: t.nama, foto: [] }, t.harga_sopir_per_hari ? "dengan_sopir" : "lepas_kunci")
                       }

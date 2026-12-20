@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { barisSewa, namaTipe, rupiah, tanggal } from "@/lib/format";
@@ -29,20 +29,65 @@ export default function DetailPesanan() {
     galat,
     awal,
     muatUlang,
+    ganti,
   } = useMuat(async () => (await api.get(`/pemesanan/${encodeURIComponent(id)}`)).data, [id]);
   const [pesanOk, setPesanOk] = useState("");
-  const menungguBayar = q.get("bayar") === "proses" && d?.status === "menunggu_pembayaran";
 
-  // Kembali dari Midtrans: status berubah setelah back-end menerima notifikasi, jadi periksa ulang berkala
-  const [coba, setCoba] = useState(0);
+  // Cadangan webhook: POST /pemesanan/{id}/sinkron-pembayaran menanyakan Midtrans lewat BE dan menjawab bentuk detail.
+  // Hanya untuk pesanan menunggu pembayaran dengan pembayaran sewa yang belum final.
+  const kembaliSnap = ["proses", "tutup"].includes(q.get("bayar"));
+  const [cek, setCek] = useState({ sibuk: false, pesan: null, habis: false });
+  const belumFinal = (x) => x?.status === "menunggu_pembayaran" && x.pembayaran?.status === "menunggu";
+
+  /** Satu kali sinkron; true bila status masih menunggu (boleh dicoba lagi). */
+  async function sinkron() {
+    if (!belumFinal(d)) return false;
+    setCek((c) => ({ ...c, sibuk: true, pesan: null }));
+    try {
+      const r = await api.post(`/pemesanan/${encodeURIComponent(id)}/sinkron-pembayaran`);
+      ganti(r.data);
+      if (r.data.status === "dikonfirmasi") setPesanOk("Pembayaran diterima. Pesanan Anda sudah dikonfirmasi.");
+      const pesan =
+        r.meta?.midtrans_terjangkau === false
+          ? { jenis: "info", teks: "Belum bisa memeriksa ke Midtrans, coba lagi sebentar." }
+          : null;
+      setCek((c) => ({ ...c, sibuk: false, pesan }));
+      return belumFinal(r.data);
+    } catch (err) {
+      const pesan =
+        err.status === 429
+          ? {
+              jenis: "peringatan",
+              teks: "Status sudah terlalu sering diperiksa. Tunggu sekitar satu menit lalu coba lagi.",
+            }
+          : { jenis: "galat", teks: err.message };
+      setCek((c) => ({ ...c, sibuk: false, pesan }));
+      return false; // galat (termasuk 429) menghentikan pengulangan otomatis
+    }
+  }
+
+  // Saat halaman dibuka: periksa sekali. Kembali dari Snap (?bayar=proses|tutup): sampai 5 kali, jeda 3 detik,
+  // berhenti bila status berubah atau galat. Cleanup (halaman dilepas atau disembunyikan Next.js) menghentikan timer.
+  const cekOtomatis = useEffectEvent(sinkron);
+  const adaData = !!d;
   useEffect(() => {
-    if (!menungguBayar || coba >= 20) return;
-    const t = setTimeout(() => {
-      setCoba((c) => c + 1);
-      muatUlang();
-    }, 3000);
-    return () => clearTimeout(t);
-  }, [menungguBayar, coba, muatUlang]);
+    if (!adaData) return;
+    let batal = false;
+    let t;
+    let sisa = kembaliSnap ? 5 : 1;
+    const putar = async () => {
+      sisa -= 1;
+      const lanjut = await cekOtomatis();
+      if (batal) return;
+      if (lanjut && sisa > 0) t = setTimeout(putar, 3000);
+      else setCek((c) => ({ ...c, habis: lanjut }));
+    };
+    putar();
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+  }, [adaData, kembaliSnap, id]);
 
   if (awal) return <Rangka label="Memuat pesanan" baris={5} polos />;
   if (galat) {
@@ -74,15 +119,11 @@ export default function DetailPesanan() {
 
   return (
     <>
-      {q.get("bayar") === "proses" && (
-        <div className={`alert ${menungguBayar ? "info" : "sukses"}`} role="status">
-          {!menungguBayar
-            ? d.status === "dikonfirmasi"
-              ? "Pembayaran diterima. Pesanan Anda sudah dikonfirmasi."
-              : "Status pesanan diperbarui."
-            : coba >= 20
-              ? "Konfirmasi pembayaran belum diterima. Muat ulang halaman ini beberapa saat lagi."
-              : "Menunggu konfirmasi pembayaran dari Midtrans. Halaman ini diperbarui otomatis."}
+      {q.get("bayar") === "proses" && belumFinal(d) && (
+        <div className="alert info" role="status">
+          {cek.habis
+            ? "Konfirmasi pembayaran belum diterima. Tekan Cek status pembayaran beberapa saat lagi."
+            : "Menunggu konfirmasi pembayaran dari Midtrans. Status diperiksa otomatis."}
         </div>
       )}
       {pesanOk && (
@@ -180,6 +221,22 @@ export default function DetailPesanan() {
                 </>
               )}
             </dl>
+            {belumFinal(d) && (
+              <>
+                <p className="kecil abu">
+                  Memilih virtual account, QRIS, atau gerai? Selesaikan pembayaran sesuai petunjuk dari Midtrans sebelum
+                  batas waktu 1 jam. Status berubah setelah pembayaran diterima.
+                </p>
+                {cek.pesan && (
+                  <div className={`alert ${cek.pesan.jenis}`} role="status">
+                    {cek.pesan.teks}
+                  </div>
+                )}
+                <button className="btn garis sm" type="button" onClick={sinkron} disabled={cek.sibuk}>
+                  {cek.sibuk ? "Memeriksa pembayaran..." : "Cek status pembayaran"}
+                </button>
+              </>
+            )}
           </div>
         </div>
         <div className="grid" style={{ alignContent: "start" }}>

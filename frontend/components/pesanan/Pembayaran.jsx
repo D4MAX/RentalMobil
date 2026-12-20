@@ -111,7 +111,7 @@ export default function Pembayaran() {
           setToken(null);
           setPesan({ jenis: "galat", teks: "Pembayaran gagal diproses. Silakan coba lagi." });
         },
-        onClose: () => router.push(`/user/pesanan/${id}`), // tombol Bayar sekarang ada di detail
+        onClose: () => router.push(`/user/pesanan/${id}?bayar=tutup`), // detail memeriksa status; tombol Bayar ada di sana
       });
     } catch (err) {
       if (err.code === "PEMBAYARAN_KEDALUWARSA") setHabis(true);

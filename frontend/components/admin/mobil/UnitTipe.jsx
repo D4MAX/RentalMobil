@@ -83,7 +83,7 @@ export default function UnitTipe({ idTipe }) {
       ) : galat ? (
         <div className="alert galat">{galat.message}</div>
       ) : (
-        <div className="tabel-bungkus tabel-tumbuh">
+        <div className="tabel-bungkus">
           <table className="tabel">
             <thead>
               <tr>

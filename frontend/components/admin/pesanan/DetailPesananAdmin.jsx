@@ -14,7 +14,7 @@ import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
 import Tahapan from "@/components/Tahapan";
 import Rangka from "@/components/ui/Rangka";
-import { AlertGalat } from "@/components/ui/Galat";
+import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 
 const JENIS_BAYAR = { sewa: "Sewa", tambahan: "Tagihan tambahan", perpanjangan: "Perpanjangan" };
 const STATUS_PERPANJANGAN = { menunggu: "menunggu pembayaran", lunas: "lunas", gagal: "gagal" };
@@ -308,11 +308,7 @@ export default function DetailPesananAdmin() {
             <h2>Rincian Biaya</h2>
             <Rincian d={d} />
           </section>
-          <Catatan
-            id={id}
-            awal={d.catatan_admin || ""}
-            onOk={() => setPesan({ teks: PESAN_OK.catatan, jenis: "sukses" })}
-          />
+          <Catatan id={id} awal={d.catatan_admin || ""} onOk={muatUlang} />
         </div>
       </div>
 
@@ -569,8 +565,11 @@ function Rincian({ d }) {
   );
 }
 
+// Pesan sukses/galat tampil di kartu ini (bukan di atas halaman) supaya terlihat setelah klik simpan.
+// onOk memuat ulang detail (Riwayat Aktivitas dan isi catatan dari BE); kartu tetap terpasang, jadi pesan sukses bertahan.
 function Catatan({ id, awal, onOk }) {
   const { sibuk, galat, kirim } = useKirim();
+  const [tersimpan, setTersimpan] = useState(false);
   return (
     <section className="kartu">
       <h2>Catatan Admin</h2>
@@ -579,21 +578,32 @@ function Catatan({ id, awal, onOk }) {
         onSubmit={(e) => {
           e.preventDefault();
           const isi = String(new FormData(e.currentTarget).get("catatan_admin")).trim();
+          setTersimpan(false);
           kirim(async () => {
             await api.put(`/admin/pemesanan/${id}/catatan`, { json: { catatan_admin: isi || null } });
+            setTersimpan(true);
             onOk();
           });
         }}
       >
+        {tersimpan && (
+          <div className="alert sukses" role="status">
+            Catatan disimpan.
+          </div>
+        )}
         <AlertGalat galat={galat} />
         <label htmlFor="cat">Catatan</label>
         <textarea
+          key={awal} // isi baru dari BE mengganti isian setelah dimuat ulang
           id="cat"
           name="catatan_admin"
           maxLength={2000}
           defaultValue={awal}
           placeholder="Misalnya: bukti booking sudah dicek"
+          onChange={() => setTersimpan(false)}
+          {...tandai(galat, "catatan_admin")}
         />
+        <GalatKolom galat={galat} nama="catatan_admin" />
         <button className="btn sm" type="submit" disabled={sibuk}>
           {sibuk ? "Menyimpan..." : "Simpan catatan"}
         </button>

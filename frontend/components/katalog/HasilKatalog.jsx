@@ -62,11 +62,12 @@ export default function HasilKatalog() {
     );
   }
 
-  // tarif kosong (null) = jenis sewa itu tidak ditawarkan untuk tipe tersebut
+  // tarif kosong (null) = jenis sewa itu tidak ditawarkan; lepas kunci hanya transmisi yang punya unit tersedia
   const ds = data.filter((t) => t.tarif.dengan_sopir);
-  const ts = data.filter((t) =>
-    cari.transmisi ? t.tarif[`lepas_kunci_${cari.transmisi}`] : t.tarif.lepas_kunci_manual || t.tarif.lepas_kunci_matic,
-  );
+  const ts = data.filter((t) => {
+    const tr = t.transmisi_tersedia || [];
+    return cari.transmisi ? tr.includes(cari.transmisi) : tr.length > 0;
+  });
   const kosong = (teks) => <p className="memuat">{teks}</p>;
 
   return (
@@ -92,7 +93,9 @@ export default function HasilKatalog() {
       <div className="grid-mobil daftar-ts">
         {ts.length
           ? ts.map((t) => <KartuMobil key={t.id} tipe={t} jenis="lepas_kunci" cari={cari} />)
-          : kosong("Belum ada mobil lepas kunci yang tersedia untuk pencarian ini.")}
+          : kosong(
+              `Belum ada mobil lepas kunci${cari.transmisi ? ` transmisi ${cari.transmisi}` : ""} yang punya unit tersedia untuk pencarian ini.`,
+            )}
       </div>
     </>
   );

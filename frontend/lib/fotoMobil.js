@@ -46,16 +46,19 @@ function slugLokal(nama, jenis, transmisi) {
   return null;
 }
 
-/** Foto kartu katalog: foto pertama dari API, atau gambar bawaan. */
+/** Foto kartu katalog: thumbnail dari API (cadangan foto pertama), atau gambar bawaan. */
 export function fotoKartu(tipe, jenis, transmisi) {
+  if (tipe.thumbnail) return tipe.thumbnail;
   if (tipe.foto?.length) return fotoUrl(tipe.foto[0]);
   const s = slugLokal(tipe.nama, jenis, transmisi);
   return s ? `/img/mobil/${s}.png` : "/img/logo.png";
 }
 
-/** Galeri halaman pesan: foto dari API (maks 4), atau 4 foto bawaan. */
+/** Galeri halaman pesan: galeri dari API (maks 4, tanpa thumbnail), bila kosong thumbnail saja, atau foto bawaan. */
 export function fotoGaleri(tipe, jenis, transmisi) {
-  if (tipe.foto?.length) return tipe.foto.slice(0, 4).map(fotoUrl);
+  const api = tipe.galeri?.length ? tipe.galeri : tipe.foto;
+  if (api?.length) return api.slice(0, 4).map(fotoUrl);
+  if (tipe.thumbnail) return [tipe.thumbnail];
   const s = slugLokal(tipe.nama, jenis, transmisi);
   if (!s) return ["/img/logo.png"];
   return [1, 2, 3, 4].map((n) => `/img/mobil/foto/${s}-${n}.jpg`);
