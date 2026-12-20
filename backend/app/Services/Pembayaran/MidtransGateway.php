@@ -2,9 +2,11 @@
 
 namespace App\Services\Pembayaran;
 
+use App\Models\Pembayaran;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -59,14 +61,18 @@ class MidtransGateway implements PembayaranGateway
 
     public function batalkanTransaksi(string $orderId): void
     {
-        $this->periksa($this->http()->post($this->urlOrder($orderId, 'cancel')));
+        $respons = $this->http()->post($this->urlOrder($orderId, 'cancel'));
+        if ($this->belumAdaTransaksi($respons, $orderId, 'batal')) {
+            return; // tidak ada yang perlu dibatalkan
+        }
+        $this->periksa($respons);
     }
 
-    /** status_code "404" (di body, kode HTTP bisa 200 atau 404) = order belum punya transaksi. Status lain membawa transaction_status. */
+    /** Status lain (201 pending, 407 expire, ...) membawa transaction_status. */
     public function statusTransaksi(string $orderId): ?array
     {
         $respons = $this->http()->get($this->urlOrder($orderId, 'status'));
-        if ((string) $respons->json('status_code') === '404') {
+        if ($this->belumAdaTransaksi($respons, $orderId, 'status')) {
             return null;
         }
         $respons->throw();
@@ -76,6 +82,20 @@ class MidtransGateway implements PembayaranGateway
         }
 
         throw new RuntimeException('Status Midtrans tidak terbaca ('.$respons->json('status_code', '?').'): '.$respons->json('status_message', 'tanpa pesan'));
+    }
+
+    /**
+     * 404 "Transaction doesn't exist" (status_code di body; kode HTTP bisa 200 atau 404): pesanan belum pernah dibayar,
+     * keadaan normal. Dicatat INFO satu baris tanpa stacktrace, order_id tanpa akhiran acak; galat lain tetap dilempar.
+     */
+    private function belumAdaTransaksi(Response $respons, string $orderId, string $aksi): bool
+    {
+        if ((string) $respons->json('status_code') !== '404') {
+            return false;
+        }
+        Log::info("Midtrans {$aksi}: transaksi belum ada (pesanan belum pernah dibayar)", ['order_id' => Pembayaran::kodeDari($orderId)]);
+
+        return true;
     }
 
     private function urlOrder(string $orderId, string $aksi): string

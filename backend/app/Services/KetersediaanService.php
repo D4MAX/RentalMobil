@@ -69,14 +69,26 @@ class KetersediaanService
     }
 
     /**
-     * Transmisi yang punya unit aktif (status tersedia, tidak terhapus) per tipe, tanpa melihat tanggal.
+     * Transmisi yang punya unit aktif (status tersedia, tidak terhapus) per tipe. Dengan rentang [mulai, akhir]: hanya
+     * transmisi yang masih punya sisa unit pada rentang itu (aturan sama dengan pemeriksaan saat memesan, sisaUnit).
      * @return array<int, list<string>> id_tipe => ["manual", "matic"]
      */
-    public function transmisiTersedia(array $idTipe): array
+    public function transmisiTersedia(array $idTipe, ?string $mulai = null, ?string $akhir = null): array
     {
-        return Kendaraan::query()->whereIn('id_tipe', $idTipe)->where('status', 'tersedia')
+        $ada = Kendaraan::query()->whereIn('id_tipe', $idTipe)->where('status', 'tersedia')
             ->distinct()->orderBy('transmisi')->get(['id_tipe', 'transmisi'])
             ->groupBy('id_tipe')->map(fn ($u) => $u->pluck('transmisi')->all())->all();
+        if ($mulai === null || $akhir === null) {
+            return $ada;
+        }
+
+        $sisa = ['manual' => $this->sisaUnit($mulai, $akhir, null, 'manual'), 'matic' => $this->sisaUnit($mulai, $akhir, null, 'matic')];
+
+        foreach ($ada as $tipe => $daftar) {
+            $ada[$tipe] = array_values(array_filter($daftar, fn ($t) => ($sisa[$t][$tipe] ?? 0) >= 1));
+        }
+
+        return $ada;
     }
 
     /**

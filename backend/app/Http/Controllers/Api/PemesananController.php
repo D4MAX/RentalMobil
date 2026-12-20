@@ -67,7 +67,13 @@ class PemesananController extends Controller
     public function sinkronPembayaran(Request $request, int $id, MidtransWebhookService $midtrans): JsonResponse
     {
         Pemesanan::query()->where('id_pelanggan', $request->user()->pelanggan->id_pelanggan)->findOrFail($id); // milik sendiri; selain itu 404
-        $terjawab = $midtrans->sinkronPesanan($id);
+        // transaction_id dari callback Snap (wajib untuk DANA); kebenarannya diverifikasi ke Midtrans, bukan dipercaya
+        $d = $request->validate(['transaction_id' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/']], [
+            'transaction_id.string' => 'transaction_id harus berupa teks',
+            'transaction_id.max' => 'transaction_id maksimal 64 karakter',
+            'transaction_id.regex' => 'transaction_id hanya boleh berisi huruf, angka, dan tanda hubung',
+        ]);
+        $terjawab = $midtrans->sinkronPesanan($id, $d['transaction_id'] ?? null);
 
         return response()->json($this->show($request, $id)->getData(true) + ['meta' => ['midtrans_terjangkau' => $terjawab]]);
     }

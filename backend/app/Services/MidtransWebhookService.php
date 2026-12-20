@@ -66,17 +66,32 @@ class MidtransWebhookService
      * Tanyakan status setiap pembayaran sewa/perpanjangan yang masih menunggu lalu terapkan seperti notifikasi webhook.
      * Idempoten (proses() mengabaikan pembayaran yang sudah final). Midtrans galat atau timeout: pembayaran itu dilewati.
      *
+     * DANA: Get Status hanya menerima transaction_id (order_id dijawab "Transaction doesn't exist"). Bila order_id tidak
+     * dikenal, ditanyakan lagi dengan transaction_id tersimpan atau kiriman FE (dari callback Snap). Jawabannya dipakai
+     * hanya bila order_id-nya sama dengan pembayaran ini (id milik pesanan lain tidak berefek), lalu id itu disimpan.
+     *
      * @return bool false bila ada pembayaran yang statusnya gagal ditanyakan
      */
-    public function sinkronPesanan(int $idPemesanan): bool
+    public function sinkronPesanan(int $idPemesanan, ?string $transactionId = null): bool
     {
-        $orderIds = Pembayaran::where('id_pemesanan', $idPemesanan)->whereIn('jenis', ['sewa', 'perpanjangan'])
-            ->where('status', 'menunggu')->whereNotNull('order_id_midtrans')->pluck('order_id_midtrans');
+        $daftar = Pembayaran::where('id_pemesanan', $idPemesanan)->whereIn('jenis', ['sewa', 'perpanjangan'])
+            ->where('status', 'menunggu')->whereNotNull('order_id_midtrans')->get();
 
         $semuaTerjawab = true;
-        foreach ($orderIds as $orderId) {
+        foreach ($daftar as $bayar) {
+            $orderId = $bayar->order_id_midtrans;
             try {
                 $d = $this->gateway->statusTransaksi($orderId);
+                $trx = $bayar->transaction_id_midtrans ?? $transactionId;
+                if ($d === null && $trx) {
+                    $d = $this->gateway->statusTransaksi($trx);
+                    if (($d['order_id'] ?? null) !== $orderId) {
+                        continue; // tidak ada, atau transaksi milik pembayaran lain
+                    }
+                    if (! $bayar->transaction_id_midtrans) {
+                        $bayar->update(['transaction_id_midtrans' => $trx]);
+                    }
+                }
             } catch (Throwable $e) {
                 report($e);
                 $semuaTerjawab = false;

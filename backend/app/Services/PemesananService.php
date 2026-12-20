@@ -76,7 +76,7 @@ class PemesananService
                 throw new ApiException('Selesaikan atau batalkan pesanan yang menunggu pembayaran lebih dulu', 'PESANAN_MENUNGGU_ADA');
             }
 
-            $this->periksaUnit($mulai, $kembali, $tipe->id_tipe, $sopir ? null : $d['transmisi'], 'pada tanggal tersebut');
+            $this->periksaUnit($mulai, $kembali, $tipe->id_tipe, $sopir ? null : $d['transmisi'], 'untuk tanggal ini');
 
             if ($sopir) {
                 $sisaSopir = $this->ketersediaan->sisaSopir($mulai, $kembali);
@@ -165,7 +165,8 @@ class PemesananService
             if ($pemesanan->transmisi) {
                 TipeKendaraan::query()->lockForUpdate()->find($pemesanan->id_tipe);
                 $this->periksaUnit($pemesanan->tgl_mulai->toDateString(), $pemesanan->tgl_kembali->toDateString(),
-                    $pemesanan->id_tipe, $pemesanan->transmisi, 'pada tanggal tersebut', $pemesanan->id_pemesanan);
+                    $pemesanan->id_tipe, $pemesanan->transmisi, 'untuk tanggal pesanan ini',
+                    'silakan buat pesanan baru dengan transmisi atau tanggal lain', $pemesanan->id_pemesanan);
             }
 
             $urut = Pembayaran::where('id_pemesanan', $pemesanan->id_pemesanan)->where('jenis', 'sewa')->count() + 1;
@@ -264,7 +265,8 @@ class PemesananService
         $sampai = $pemesanan->tgl_kembali->copy()->addDays($tambahHari)->toDateString();
 
         // Pesanan ini tidak ikut terhitung di rentang baru (tgl_kembali-nya sebelum $dari): ia tetap memegang unitnya
-        $this->periksaUnit($dari, $sampai, $pemesanan->id_tipe, $pemesanan->transmisi, 'pada hari tambahan tersebut');
+        $this->periksaUnit($dari, $sampai, $pemesanan->id_tipe, $pemesanan->transmisi, 'untuk hari tambahan tersebut',
+            'silakan kurangi jumlah hari atau hubungi admin');
         if ($pemesanan->jenis_sewa === 'dengan_sopir') {
             $sisa = $this->ketersediaan->sisaSopir($dari, $sampai);
             if ($sisa !== null && $sisa < 1) {
@@ -503,17 +505,26 @@ class PemesananService
     }
 
     /**
-     * Tipe penuh pada rentang: 409 UNIT_TIDAK_TERSEDIA (seperti dulu). Lepas kunci ($transmisi terisi) dan tipe masih punya
-     * unit tetapi bukan transmisi itu (tidak ada sama sekali, atau sudah dipesan semua): 422 TRANSMISI_TIDAK_TERSEDIA.
+     * Tipe penuh pada rentang: 409 UNIT_TIDAK_TERSEDIA. Lepas kunci ($transmisi terisi) dan tipe masih punya unit tetapi
+     * bukan transmisi itu (tidak ada sama sekali, atau sudah dipesan semua): 422 TRANSMISI_TIDAK_TERSEDIA.
+     * $saran null = pesan baru: saran dihitung (transmisi lain disebut bila masih ada unitnya dan tarifnya diisi).
      */
-    private function periksaUnit(string $mulai, string $akhir, int $idTipe, ?string $transmisi, string $kapan, ?int $kecuali = null): void
+    private function periksaUnit(string $mulai, string $akhir, int $idTipe, ?string $transmisi, string $kapan, ?string $saran = null, ?int $kecuali = null): void
     {
-        if (($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, null, $kecuali)[$idTipe] ?? 0) < 1) {
-            throw new ApiException("Mobil sudah dipesan {$kapan}", 'UNIT_TIDAK_TERSEDIA');
+        $sisa = fn (?string $t) => ($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, $t, $kecuali)[$idTipe] ?? 0) >= 1;
+
+        if (! $sisa(null)) {
+            throw new ApiException("Mobil ini sudah habis dipesan {$kapan}, ".($saran ?? 'silakan ubah tanggal atau pilih mobil lain').'.',
+                'UNIT_TIDAK_TERSEDIA');
         }
-        if ($transmisi && ($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, $transmisi, $kecuali)[$idTipe] ?? 0) < 1) {
-            throw new ApiException("Mobil transmisi {$transmisi} tidak tersedia {$kapan}. Pilih transmisi lain atau ubah tanggal.",
-                'TRANSMISI_TIDAK_TERSEDIA', 422);
+        if ($transmisi && ! $sisa($transmisi)) {
+            if ($saran === null) {
+                $lain = $transmisi === 'matic' ? 'manual' : 'matic';
+                $saran = TipeKendaraan::find($idTipe)?->{"harga_lepas_kunci_{$lain}"} && $sisa($lain)
+                    ? "silakan pilih {$lain} atau ubah tanggal" : 'silakan ubah tanggal';
+            }
+
+            throw new ApiException("Transmisi {$transmisi} sudah tidak tersedia {$kapan}, {$saran}.", 'TRANSMISI_TIDAK_TERSEDIA', 422);
         }
     }
 

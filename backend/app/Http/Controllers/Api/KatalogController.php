@@ -31,7 +31,7 @@ class KatalogController extends Controller
             ->get();
 
         $rating = $this->ratingRata($tipe->pluck('id_tipe')->all());
-        $transmisi = $this->ketersediaan->transmisiTersedia($tipe->pluck('id_tipe')->all());
+        $transmisi = $this->ketersediaan->transmisiTersedia($tipe->pluck('id_tipe')->all(), $mulai, $akhir);
         $tipe->each(function ($t) use ($sisa, $rating, $transmisi) {
             $t->sisa_unit = $sisa[$t->id_tipe];
             $t->rating_rata = $rating[$t->id_tipe] ?? null;
@@ -45,13 +45,15 @@ class KatalogController extends Controller
     {
         $tipe = TipeKendaraan::with('foto')->findOrFail($id);
 
+        // Tanpa tanggal: transmisi_tersedia hanya melihat unit aktif; dengan tanggal: juga sisa unit per transmisi pada rentang itu
+        $mulai = $akhir = null;
         if ($request->filled('tgl_mulai') && $request->filled('durasi')) {
-            $akhir = CarbonImmutable::parse($request->input('tgl_mulai'))
-                ->addDays($request->integer('durasi') - 1)->toDateString();
-            $tipe->sisa_unit = $this->ketersediaan->sisaUnit($request->input('tgl_mulai'), $akhir, $id, $request->input('transmisi'))[$id] ?? 0;
+            $mulai = $request->input('tgl_mulai');
+            $akhir = CarbonImmutable::parse($mulai)->addDays($request->integer('durasi') - 1)->toDateString();
+            $tipe->sisa_unit = $this->ketersediaan->sisaUnit($mulai, $akhir, $id, $request->input('transmisi'))[$id] ?? 0;
         }
         $tipe->rating_rata = $this->ratingRata([$id])[$id] ?? null;
-        $tipe->transmisi_unit = $this->ketersediaan->transmisiTersedia([$id])[$id] ?? [];
+        $tipe->transmisi_unit = $this->ketersediaan->transmisiTersedia([$id], $mulai, $akhir)[$id] ?? [];
 
         $review = Review::query()
             ->where('tampil_di_katalog', true)

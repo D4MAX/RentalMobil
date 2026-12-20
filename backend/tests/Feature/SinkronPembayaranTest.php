@@ -11,12 +11,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\BuatDataPemesanan;
+use Tests\Concerns\TangkapLog;
 use Tests\TestCase;
 
 /** POST /pemesanan/{id}/sinkron-pembayaran: cadangan webhook, memakai MidtransGateway asli dengan HTTP di-fake. */
 class SinkronPembayaranTest extends TestCase
 {
-    use BuatDataPemesanan, RefreshDatabase;
+    use BuatDataPemesanan, RefreshDatabase, TangkapLog;
 
     private Pemesanan $p;
 
@@ -75,8 +76,11 @@ class SinkronPembayaranTest extends TestCase
     /** Pelanggan belum memilih metode bayar: Midtrans menjawab 404 (bukan galat) */
     public function test_belum_ada_transaksi_tidak_mengubah(): void
     {
+        $this->tangkapLog();
         Http::fake(['*' => Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 404)]);
         $this->sinkron()->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran')->assertJsonPath('meta.midtrans_terjangkau', true);
+        $this->assertSame([], $this->logLevel('error'), '404 adalah keadaan normal, bukan ERROR');
+        $this->assertCount(1, $this->logLevel('info'));
     }
 
     public function test_expire_membatalkan_pesanan(): void
@@ -113,9 +117,11 @@ class SinkronPembayaranTest extends TestCase
 
     public function test_midtrans_galat_tidak_mengubah_data_dan_bukan_500(): void
     {
+        $this->tangkapLog();
         Http::fake(['*' => Http::response(['status_code' => '500', 'status_message' => 'Internal'], 500)]);
         $this->sinkron()->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran')->assertJsonPath('meta.midtrans_terjangkau', false);
         $this->assertSame('menunggu', $this->p->pembayaran->first()->fresh()->status);
+        $this->assertCount(1, $this->logLevel('error'), '5xx tetap ERROR');
     }
 
     public function test_midtrans_timeout_tidak_mengubah_data_dan_bukan_500(): void
@@ -147,5 +153,86 @@ class SinkronPembayaranTest extends TestCase
             $this->sinkron()->assertOk();
         }
         $this->sinkron()->assertStatus(429)->assertJsonPath('code', 'TERLALU_BANYAK_PERCOBAAN');
+    }
+
+    // ---- DANA: Get Status Midtrans hanya menerima transaction_id (kasus PSN-0017) ----
+
+    private const TRX = '9d6a3c51-7e0b-4c8e-9f1a-2b3c4d5e6f70';
+
+    /** Seperti sandbox asli: order_id dijawab HTTP 200 + status_code 404; transaction_id dijawab settlement DANA. */
+    private function midtransDana(?string $orderIdDiJawaban = null): void
+    {
+        Http::fake(function (Request $r) use ($orderIdDiJawaban) {
+            if (str_contains($r->url(), '/v2/'.self::TRX.'/status')) {
+                return Http::response(['status_code' => '200', 'transaction_id' => self::TRX, 'order_id' => $orderIdDiJawaban ?? $this->order,
+                    'gross_amount' => '600000.00', 'transaction_status' => 'settlement', 'payment_type' => 'dana']);
+            }
+
+            return Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 200);
+        });
+    }
+
+    private function sinkronDengan(array $isi)
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withToken($this->token)->postJson('/api/v1/pemesanan/'.$this->p->id_pemesanan.'/sinkron-pembayaran', $isi);
+    }
+
+    public function test_dana_tanpa_transaction_id_tidak_bisa_dikonfirmasi_lewat_order_id(): void
+    {
+        $this->midtransDana();
+
+        // Reproduksi bug: settlement di Midtrans, tetapi order_id dijawab "tidak ada"
+        $this->sinkron()->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran')->assertJsonPath('meta.midtrans_terjangkau', true);
+    }
+
+    public function test_dana_dengan_transaction_id_dikonfirmasi_dan_id_disimpan_untuk_sinkron_berikutnya(): void
+    {
+        $this->midtransDana();
+
+        $this->sinkronDengan(['transaction_id' => self::TRX])->assertOk()
+            ->assertJsonPath('data.status', 'dikonfirmasi')
+            ->assertJsonPath('data.pembayaran.status', 'lunas')
+            ->assertJsonPath('data.pembayaran.metode', 'dana');
+        $this->assertSame(self::TRX, $this->p->pembayaran->first()->fresh()->transaction_id_midtrans);
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.sandbox.midtrans.com/v2/'.self::TRX.'/status');
+    }
+
+    public function test_dana_pending_lalu_settlement_memakai_transaction_id_tersimpan(): void
+    {
+        $tahap = 'pending';
+        Http::fake(function (Request $r) use (&$tahap) {
+            if (str_contains($r->url(), self::TRX)) {
+                return Http::response(['status_code' => '201', 'transaction_id' => self::TRX, 'order_id' => $this->order,
+                    'gross_amount' => '600000.00', 'transaction_status' => $tahap, 'payment_type' => 'dana']);
+            }
+
+            return Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 200);
+        });
+
+        $this->sinkronDengan(['transaction_id' => self::TRX])->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran');
+        $this->assertSame(self::TRX, $this->p->pembayaran->first()->fresh()->transaction_id_midtrans);
+
+        // Sinkron berikutnya tanpa transaction_id (mis. buka ulang halaman detail) tetap bisa
+        $tahap = 'settlement';
+        $this->sinkron()->assertOk()->assertJsonPath('data.status', 'dikonfirmasi');
+    }
+
+    public function test_transaction_id_milik_pesanan_lain_tidak_berefek(): void
+    {
+        $this->midtransDana('PSN-9999-1-zzzzzz'); // Midtrans menjawab transaksi milik order lain
+
+        $this->sinkronDengan(['transaction_id' => self::TRX])->assertOk()->assertJsonPath('data.status', 'menunggu_pembayaran');
+        $this->assertNull($this->p->pembayaran->first()->fresh()->transaction_id_midtrans);
+    }
+
+    public function test_transaction_id_tidak_valid_422(): void
+    {
+        Http::fake();
+        $this->sinkronDengan(['transaction_id' => '../../v2/lain'])->assertStatus(422)
+            ->assertJsonPath('errors.transaction_id.0', 'transaction_id hanya boleh berisi huruf, angka, dan tanda hubung');
+        $this->sinkronDengan(['transaction_id' => str_repeat('a', 65)])->assertStatus(422);
+        Http::assertNothingSent();
     }
 }

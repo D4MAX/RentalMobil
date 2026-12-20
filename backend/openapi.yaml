@@ -500,7 +500,7 @@ paths:
       tags:
         - Katalog
       summary: Daftar tipe tersedia menurut tanggal
-      description: "Tipe dengan sisa_unit 0 tidak ditampilkan. transmisi_tersedia: transmisi yang bisa dipesan lepas kunci (punya unit aktif tidak terhapus DAN tarifnya diisi), tanpa melihat tanggal; tarif lepas kunci transmisi lain bernilai null. thumbnail: URL thumbnail khusus tipe (terpisah dari galeri); bila belum ada, foto galeri pertama; bila galeri kosong, null. galeri: URL foto galeri (tipe_foto, urut urutan) tanpa thumbnail khusus. foto: sama dengan galeri (kompatibilitas)."
+      description: "Tipe dengan sisa_unit 0 tidak ditampilkan. transmisi_tersedia: transmisi yang bisa dipesan lepas kunci pada rentang tanggal itu (tarif diisi DAN masih ada sisa unit transmisi itu: unit aktif dikurangi pesanan yang menahan unit, aturan sama dengan saat memesan); tarif lepas kunci transmisi lain bernilai null. thumbnail: URL thumbnail khusus tipe (terpisah dari galeri); bila belum ada, foto galeri pertama; bila galeri kosong, null. galeri: URL foto galeri (tipe_foto, urut urutan) tanpa thumbnail khusus. foto: sama dengan galeri (kompatibilitas)."
       security: []
       parameters:
         - name: tgl_mulai
@@ -583,7 +583,7 @@ paths:
       tags:
         - Katalog
       summary: Detail tipe
-      description: "Bentuk sama dengan elemen daftar (tarif, transmisi_tersedia, thumbnail dengan cadangan galeri, galeri, foto, sisa_unit), ditambah review."
+      description: "Bentuk sama dengan elemen daftar (tarif, transmisi_tersedia, thumbnail dengan cadangan galeri, galeri, foto, sisa_unit), ditambah review. Dengan tgl_mulai dan durasi (keduanya), sisa_unit, transmisi_tersedia, dan tarif.lepas_kunci_* dihitung untuk rentang itu (mis. matic sudah dipesan pada tanggal beririsan: transmisi_tersedia [manual], tarif.lepas_kunci_matic null). Tanpa tanggal: sisa_unit null, transmisi_tersedia hanya melihat unit aktif dan tarif."
       security: []
       parameters:
         - name: id
@@ -593,6 +593,27 @@ paths:
             type: integer
           example: 1
           description: ID tipe
+        - name: tgl_mulai
+          in: query
+          required: false
+          schema:
+            type: string
+          example: "2026-12-10"
+          description: Opsional, aturan sama dengan daftar katalog; dipakai bersama durasi
+        - name: durasi
+          in: query
+          required: false
+          schema:
+            type: integer
+          example: 3
+          description: Opsional, 1 sampai 30; dipakai bersama tgl_mulai
+        - name: transmisi
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [any, manual, matic]
+          description: Opsional; dengan tanggal, sisa_unit dihitung khusus transmisi itu
       responses:
         "200":
           description: Berhasil
@@ -693,7 +714,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                message: Mobil sudah dipesan pada tanggal tersebut
+                message: Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain.
                 code: UNIT_TIDAK_TERSEDIA
         "422":
           description: "Validasi (VALIDASI_GAGAL); TRANSMISI_TIDAK_TERSEDIA (lepas kunci: tipe masih punya unit kosong pada rentang itu tetapi bukan transmisi yang dipilih; tipe penuh tetap 409 UNIT_TIDAK_TERSEDIA); atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
@@ -885,11 +906,25 @@ paths:
       tags:
         - Pemesanan (user)
       summary: Sinkronkan status pembayaran dari Midtrans (cadangan webhook)
-      description: "Tanpa body. Untuk setiap pembayaran sewa/perpanjangan yang masih menunggu, server memanggil GET {api_url}/v2/{order_id}/status Midtrans lalu menerapkan hasilnya dengan logika yang sama dengan POST /webhook/midtrans: settlement/capture (fraud accept) lunas atau dikonfirmasi, pending tanpa perubahan, expire membatalkan pesanan (perpanjangan: hanya pembayarannya gagal), deny/cancel pembayaran gagal; transaksi belum ada di Midtrans: tanpa perubahan. Idempoten: pembayaran yang sudah final tidak ditanyakan lagi. Midtrans galat, timeout, atau server key kosong: tetap 200 dengan status saat ini tanpa perubahan dan meta.midtrans_terjangkau false. Hanya pemilik pesanan (selain itu 404; admin 403). Throttle 10 per menit per akun."
+      description: "Body opsional transaction_id (dari callback Snap onSuccess/onPending). DANA: Get Status Midtrans hanya menerima transaction_id (order_id dijawab Transaction doesn't exist walau settlement), jadi bila order_id tidak dikenal server bertanya lagi memakai transaction_id tersimpan atau kiriman ini; dipakai hanya bila order_id di jawaban Midtrans sama dengan pembayaran pesanan ini, lalu disimpan untuk sinkron berikutnya. Untuk setiap pembayaran sewa/perpanjangan yang masih menunggu, server memanggil GET {api_url}/v2/{order_id}/status Midtrans lalu menerapkan hasilnya dengan logika yang sama dengan POST /webhook/midtrans: settlement/capture (fraud accept) lunas atau dikonfirmasi, pending tanpa perubahan, expire membatalkan pesanan (perpanjangan: hanya pembayarannya gagal), deny/cancel pembayaran gagal; transaksi belum ada di Midtrans: tanpa perubahan. Idempoten: pembayaran yang sudah final tidak ditanyakan lagi. Midtrans galat, timeout, atau server key kosong: tetap 200 dengan status saat ini tanpa perubahan dan meta.midtrans_terjangkau false. Hanya pemilik pesanan (selain itu 404; admin 403). Throttle 10 per menit per akun."
       security:
         - bearerAuth: []
       parameters:
         - *id003
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transaction_id:
+                  type: string
+                  maxLength: 64
+                  pattern: "^[A-Za-z0-9-]+$"
+                  description: result.transaction_id dari callback snap.pay; wajib untuk DANA pada sinkron pertama
+            example:
+              transaction_id: 9d6a3c51-7e0b-4c8e-9f1a-2b3c4d5e6f70
       responses:
         "200":
           description: "Bentuk sama dengan GET /pemesanan/{id} ditambah meta.midtrans_terjangkau"
@@ -929,6 +964,18 @@ paths:
               example:
                 message: Data tidak ditemukan
                 code: TIDAK_DITEMUKAN
+        "422":
+          description: transaction_id tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: transaction_id hanya boleh berisi huruf, angka, dan tanda hubung
+                code: VALIDASI_GAGAL
+                errors:
+                  transaction_id:
+                    - transaction_id hanya boleh berisi huruf, angka, dan tanda hubung
         "429":
           description: Lebih dari 10 kali per menit per akun
           content:
@@ -3173,7 +3220,7 @@ components:
             - gagal
         message:
           type: string
-          example: Mobil sudah dipesan pada tanggal tersebut
+          example: Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain.
         code:
           type: string
           example: UNIT_TIDAK_TERSEDIA

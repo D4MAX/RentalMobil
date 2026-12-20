@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Services\Pembayaran\MidtransGateway;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\TangkapLog;
 use Tests\TestCase;
 
 /** Implementasi Midtrans asli, tanpa jaringan: hanya bentuk permintaan ke Snap sandbox yang diperiksa. */
 class MidtransGatewayTest extends TestCase
 {
+    use TangkapLog;
+
     private const PEMBELI = ['nama' => 'Budi', 'email' => 'budi@mail.test', 'no_hp' => '0812345678'];
 
     public function test_mengirim_permintaan_snap_sandbox_dengan_basic_auth_dan_kedaluwarsa_sesuai_sisa_waktu(): void
@@ -43,6 +46,43 @@ class MidtransGatewayTest extends TestCase
         config(['midtrans.server_key' => null]);
         $this->expectException(\RuntimeException::class);
         (new MidtransGateway)->buatTransaksi('PSN-1-1', 1000, self::PEMBELI, 60);
+    }
+
+    /** 404 "Transaction doesn't exist": pesanan belum pernah dibayar. Bukan galat: INFO satu baris, tanpa exception. */
+    public function test_transaksi_belum_ada_404_dicatat_info_bukan_error(): void
+    {
+        $this->tangkapLog();
+        config(['midtrans.server_key' => 'SB-Mid-server-contoh', 'midtrans.api_url' => 'https://api.sandbox.midtrans.com']);
+        Http::fake(['*' => Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 404)]);
+
+        (new MidtransGateway)->batalkanTransaksi('PSN-0015-1-k3x9aq');
+        $this->assertNull((new MidtransGateway)->statusTransaksi('PSN-0015-1-k3x9aq'));
+
+        $this->assertSame([], $this->logLevel('error'));
+        $info = $this->logLevel('info');
+        $this->assertCount(2, $info);
+        $this->assertSame(['order_id' => 'PSN-0015-1'], $info[0]->context, 'Akhiran acak tidak ikut ke log, tanpa exception/stacktrace');
+        $this->assertStringNotContainsString("\n", $info[0]->message);
+
+        // Kode 404 di body walau HTTP 200 sama saja
+        Http::fake(['*' => Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 200)]);
+        (new MidtransGateway)->batalkanTransaksi('PSN-0016-1');
+        $this->assertSame([], $this->logLevel('error'));
+    }
+
+    public function test_galat_lain_pada_batal_dan_status_tetap_dilempar(): void
+    {
+        config(['midtrans.server_key' => 'SB-Mid-server-contoh', 'midtrans.api_url' => 'https://api.sandbox.midtrans.com']);
+        Http::fake(['*' => Http::response(['status_code' => '401', 'status_message' => 'Unauthorized'], 401)]);
+
+        foreach ([fn () => (new MidtransGateway)->batalkanTransaksi('PSN-1-1'), fn () => (new MidtransGateway)->statusTransaksi('PSN-1-1')] as $panggil) {
+            try {
+                $panggil();
+                $this->fail('Seharusnya melempar exception');
+            } catch (\Illuminate\Http\Client\RequestException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function test_batalkan_transaksi_memakai_endpoint_cancel_tanpa_body(): void

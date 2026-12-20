@@ -8,12 +8,13 @@ use App\Models\Pemesanan;
 use App\Services\Pembayaran\PembayaranGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuatDataPemesanan;
+use Tests\Concerns\TangkapLog;
 use Tests\TestCase;
 
 /** POST /pemesanan/{id}/batalkan: hanya menunggu_pembayaran milik sendiri (Spek API bagian 6). */
 class PemesananBatalTest extends TestCase
 {
-    use BuatDataPemesanan, RefreshDatabase;
+    use BuatDataPemesanan, RefreshDatabase, TangkapLog;
 
     private function batalkan(int $id, string $token)
     {
@@ -45,6 +46,34 @@ class PemesananBatalTest extends TestCase
         $isi = ['id_tipe' => $t->id_tipe, 'jenis_sewa' => 'lepas_kunci', 'transmisi' => 'manual', 'tgl_mulai' => $p->tgl_mulai->toDateString(),
             'durasi' => 2, 'jam_serah' => '09:00', 'metode_ambil' => 'ambil_di_kantor', 'setuju_syarat' => true, 'setuju_syarat_jaminan' => true];
         $this->withToken($tokenLain)->postJson('/api/v1/pemesanan', $isi)->assertCreated();
+    }
+
+    /** Midtrans asli (HTTP di-fake): pesanan yang belum pernah dibayar dijawab 404, dicatat INFO bukan ERROR. */
+    public function test_midtrans_404_saat_batal_bukan_error_dan_galat_lain_tetap_error(): void
+    {
+        $this->tangkapLog();
+        config(['midtrans.server_key' => 'SB-Mid-server-contoh', 'midtrans.api_url' => 'https://api.sandbox.midtrans.com']);
+        $this->app->instance(PembayaranGateway::class, new \App\Services\Pembayaran\MidtransGateway);
+        [$budi, $token] = $this->buatPelanggan();
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 404)]);
+        $p = $this->buatPesanan($budi, $this->buatTipe(1));
+        $this->batalkan($p->id_pemesanan, $token)->assertOk()->assertJsonPath('data.status', 'dibatalkan');
+        $this->assertSame([], $this->logLevel('error'));
+        $this->assertCount(1, $this->logLevel('info'));
+    }
+
+    public function test_midtrans_401_saat_batal_tetap_error_dan_pembatalan_berhasil(): void
+    {
+        $this->tangkapLog();
+        config(['midtrans.server_key' => 'SB-Mid-server-contoh', 'midtrans.api_url' => 'https://api.sandbox.midtrans.com']);
+        $this->app->instance(PembayaranGateway::class, new \App\Services\Pembayaran\MidtransGateway);
+        [$budi, $token] = $this->buatPelanggan();
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['status_code' => '401', 'status_message' => 'Unauthorized'], 401)]);
+        $p = $this->buatPesanan($budi, $this->buatTipe(1));
+        $this->batalkan($p->id_pemesanan, $token)->assertOk()->assertJsonPath('data.status', 'dibatalkan');
+        $this->assertCount(1, $this->logLevel('error'));
     }
 
     public function test_kegagalan_membatalkan_di_midtrans_tidak_menggagalkan_pembatalan(): void

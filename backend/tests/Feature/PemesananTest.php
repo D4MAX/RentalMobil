@@ -204,7 +204,7 @@ class PemesananTest extends TestCase
         // Pelanggan lain pada tipe/tanggal yang sama: unit habis
         [, $tokenB] = $this->buatPelanggan('b@mail.test', 'Kota Batu');
         $this->pesan($this->kunci($t), $tokenB)->assertStatus(409)
-            ->assertJsonPath('code', 'UNIT_TIDAK_TERSEDIA')->assertJsonPath('message', 'Mobil sudah dipesan pada tanggal tersebut');
+            ->assertJsonPath('code', 'UNIT_TIDAK_TERSEDIA')->assertJsonPath('message', 'Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain.');
         $this->assertSame(1, Pemesanan::count());
         $this->assertSame(2, Pembayaran::count(), 'Yang ditolak tidak boleh mendapat tagihan');
     }
