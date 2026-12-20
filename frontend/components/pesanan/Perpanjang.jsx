@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { namaTipe, rupiah, tambahHari, tanggal } from "@/lib/format";
-import { muatSnap } from "@/lib/midtrans";
+import { idTransaksi, muatSnap } from "@/lib/midtrans";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
 import Modal from "@/components/Modal";
@@ -14,7 +14,6 @@ export const bisaPerpanjang = (d) =>
   !!d.aksi?.bisa_perpanjang && d.aksi.tarif_per_hari != null && d.aksi.maks_perpanjang_hari != null;
 
 const PESAN = {
-  UNIT_TIDAK_TERSEDIA: "Mobil tidak tersedia pada tanggal itu. Coba kurangi jumlah hari atau hubungi admin.",
   SOPIR_TIDAK_TERSEDIA: "Sopir tidak tersedia pada tanggal itu. Coba kurangi jumlah hari atau hubungi admin.",
   PEMBAYARAN_GAGAL: "Tagihan pembayaran gagal dibuat. Silakan coba lagi.",
   PERPANJANGAN_MENUNGGU: "Masih ada perpanjangan yang menunggu pembayaran. Selesaikan pembayarannya dulu.",
@@ -44,13 +43,22 @@ function useBayarPerpanjangan(id, onSelesai) {
         return;
       }
       const snap = await muatSnap();
-      const selesai = (teks) => {
-        onSelesai(teks);
-        setTimeout(() => onSelesai(), 3000); // webhook Midtrans bisa tiba sedikit terlambat
+      // Sinkron sekali dengan transaction_id dari Snap (wajib untuk DANA), lalu muat ulang detail.
+      // Galat sinkron (mis. 429) diabaikan: webhook dan muat ulang berikutnya tetap berjalan.
+      const selesai = (teks, hasil) => {
+        const tid = idTransaksi(hasil?.transaction_id);
+        api
+          .post(`/pemesanan/${id}/sinkron-pembayaran`, tid ? { json: { transaction_id: tid } } : undefined)
+          .catch(() => {})
+          .finally(() => {
+            onSelesai(teks);
+            setTimeout(() => onSelesai(), 3000); // webhook Midtrans bisa tiba sedikit terlambat
+          });
       };
       snap.pay(token, {
-        onSuccess: () => selesai("Pembayaran perpanjangan diterima. Tanggal kembali diperbarui setelah dikonfirmasi."),
-        onPending: () => selesai("Menunggu konfirmasi pembayaran perpanjangan dari Midtrans."),
+        onSuccess: (r) =>
+          selesai("Pembayaran perpanjangan diterima. Tanggal kembali diperbarui setelah dikonfirmasi.", r),
+        onPending: (r) => selesai("Menunggu konfirmasi pembayaran perpanjangan dari Midtrans.", r),
         onError: () => onSelesai("Pembayaran perpanjangan gagal diproses. Silakan coba lagi."),
         onClose: () => onSelesai("Jendela pembayaran ditutup. Perpanjangan masih menunggu pembayaran."),
       });

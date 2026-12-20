@@ -56,7 +56,7 @@ function IsiFormPesan() {
   const [jenis] = useState(q.get("jenis") === "lepas_kunci" ? "lepas_kunci" : "dengan_sopir");
   const [tgl, setTgl] = useState(q.get("tgl_mulai") || "");
   const [durasi, setDurasi] = useState(q.get("durasi") || "1");
-  const [transmisi, setTransmisi] = useState(q.get("transmisi") || "manual");
+  const [transmisi, setTransmisi] = useState(q.get("transmisi") || ""); // pilihan pelanggan; kosong = belum memilih
   const [metode, setMetode] = useState("ambil_di_kantor");
   const [tipe, setTipe] = useState(null);
   const [galatMuat, setGalatMuat] = useState(null);
@@ -109,9 +109,12 @@ function IsiFormPesan() {
     if (siap && !akun) router.replace("/masuk?next=" + encodeURIComponent(`/pesan/${id}?${q}`));
   }, [siap, akun, id, q, router]);
 
-  // hanya transmisi lepas kunci yang punya unit tersedia (BE: transmisi_tersedia) yang bisa dipilih
+  // hanya transmisi lepas kunci yang punya unit pada tanggal terpilih (BE: transmisi_tersedia, peka tanggal) yang bisa
+  // dipilih; pilihan yang habis setelah tanggal diganti pindah ke transmisi yang masih ada dan diberi catatan
   const pilihanTrans = useMemo(() => tipe?.transmisi_tersedia || [], [tipe]);
   const trans = pilihanTrans.includes(transmisi) ? transmisi : pilihanTrans[0] || "manual";
+  const transHilang =
+    jenis === "lepas_kunci" && tipe && transmisi && !pilihanTrans.includes(transmisi) ? transmisi : null;
   const tarif = !tipe
     ? 0
     : jenis === "dengan_sopir"
@@ -220,7 +223,7 @@ function IsiFormPesan() {
                   hari.
                 </>
               ) : (
-                <b>Lepas kunci belum tersedia: belum ada unit manual atau matic yang bisa disewa lepas kunci.</b>
+                <b>Lepas kunci belum tersedia: tidak ada unit manual atau matic yang bisa disewa pada tanggal ini.</b>
               )}
               {tipe.sisa_unit != null && ` Sisa ${tipe.sisa_unit} unit pada tanggal ini.`}
             </p>
@@ -368,10 +371,15 @@ function IsiFormPesan() {
                     <option value="">Tidak tersedia</option>
                   )}
                 </select>
+                {transHilang && (
+                  <p className="hint" role="status">
+                    Transmisi {transHilang} tidak tersedia untuk tanggal ini.
+                  </p>
+                )}
                 {!pilihanTrans.length && (
                   <p id="trans-kosong" className="hint">
-                    Belum ada unit lepas kunci (manual atau matic) untuk mobil ini. Pilih mobil lain atau sewa dengan
-                    sopir.
+                    Tidak ada unit lepas kunci (manual atau matic) yang tersedia pada tanggal ini. Ubah tanggal atau
+                    pilih sewa dengan sopir.
                   </p>
                 )}
               </div>

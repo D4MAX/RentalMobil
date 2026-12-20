@@ -26,3 +26,12 @@ export function muatSnap() {
   });
   return janji;
 }
+
+/**
+ * transaction_id Midtrans (dari result callback snap.pay atau query pengalihan) bila berupa string berisi dengan pola
+ * yang diterima BE (huruf, angka, tanda hubung, maks 64); selain itu null. Dikirim pada sinkron pertama sesudah membayar
+ * karena status DANA hanya bisa dicek lewat transaction_id; BE menyimpannya untuk sinkron berikutnya.
+ */
+export function idTransaksi(x) {
+  return typeof x === "string" && /^[A-Za-z0-9-]{1,64}$/.test(x) ? x : null;
+}

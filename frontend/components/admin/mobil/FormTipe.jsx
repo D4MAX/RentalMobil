@@ -2,7 +2,7 @@
 
 import { CarProfile } from "@/components/ui/ikon";
 import { Tag } from "@/components/ui/ikon";
-import { Camera } from "@/components/ui/ikon";
+import { Camera, Plus, Trash } from "@/components/ui/ikon";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -10,12 +10,15 @@ import { api, ApiError } from "@/lib/api";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
-import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
+import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
 import Modal from "@/components/Modal";
+import { useKonfirmasi } from "@/components/admin/Konfirmasi";
 import TawarPulihkan, { bukaKonfirmasiSimpan } from "./TawarPulihkan";
 import InputRupiah from "@/components/ui/InputRupiah";
 
 const TARIF = ["harga_sopir_per_hari", "harga_lepas_kunci_manual", "harga_lepas_kunci_matic"];
+const JENIS_THUMB = ["image/jpeg", "image/png", "image/webp"];
+const MAKS_THUMB = 2 * 1024 * 1024;
 
 // Tambah/ubah tipe: POST /admin/tipe atau POST /admin/tipe/{id} (multipart foto[] galeri maks 3), DELETE /admin/tipe/{id}/foto/{id_foto}.
 // Thumbnail katalog terpisah dari galeri: POST/DELETE /admin/tipe/{id}/thumbnail (hanya untuk tipe yang sudah tersimpan).
@@ -33,9 +36,14 @@ export default function FormTipe() {
   const [hapusSibuk, setHapusSibuk] = useState(null);
   const [thumbBaru, setThumbBaru] = useState(); // undefined = pakai data muat, null = sudah dihapus
   const [thumbSibuk, setThumbSibuk] = useState(false);
-  const [galatThumb, setGalatThumb] = useState(null);
+  const [galatThumb, setGalatThumb] = useState(null); // teks galat di bawah kotak thumbnail
   const inputThumb = useRef(null);
   const { sibuk, galat, setGalat, kirim } = useKirim();
+  // id sendiri: "konfirmasi" sudah dipakai modal simpan tipe
+  const { buka: bukaKonfirmasi, modal: modalThumb } = useKonfirmasi({
+    id: "konfirmasi-thumb",
+    onGagal: (err) => setGalatThumb(err.message),
+  });
 
   if (awal) return <p className="memuat">Memuat...</p>;
   if (galatMuat)
@@ -44,23 +52,36 @@ export default function FormTipe() {
   const sisa = 3 - foto.length;
   const thumbnail = thumbBaru === undefined ? t?.thumbnail : thumbBaru;
 
-  // unggah (berkas) atau hapus (tanpa berkas) thumbnail; 422 tampil dari errors.thumbnail
-  async function ubahThumbnail(hapus) {
+  // berkas dipilih langsung diunggah (POST thumbnail); format dan ukuran dicek dulu, 422 dari errors.thumbnail
+  async function unggahThumbnail(e) {
+    const berkas = e.target.files[0];
+    e.target.value = ""; // berkas yang sama bisa dipilih lagi
+    if (!berkas) return;
+    if (!JENIS_THUMB.includes(berkas.type)) return setGalatThumb("Thumbnail harus berformat jpg, png, atau webp.");
+    if (berkas.size > MAKS_THUMB) return setGalatThumb("Thumbnail maksimal 2 MB.");
     const fd = new FormData();
-    if (!hapus) fd.append("thumbnail", inputThumb.current?.files[0] || "");
+    fd.append("thumbnail", berkas);
     setThumbSibuk(true);
     setGalatThumb(null);
     try {
-      const r = hapus
-        ? await api.del(`/admin/tipe/${id}/thumbnail`)
-        : await api.post(`/admin/tipe/${id}/thumbnail`, { form: fd });
+      const r = await api.post(`/admin/tipe/${id}/thumbnail`, { form: fd });
       setThumbBaru(r.data.thumbnail);
-      if (inputThumb.current) inputThumb.current.value = "";
     } catch (err) {
-      setGalatThumb(err);
+      setGalatThumb([].concat(err.errors?.thumbnail || err.message).join(" "));
     } finally {
       setThumbSibuk(false);
     }
+  }
+
+  function hapusThumbnail() {
+    setGalatThumb(null);
+    bukaKonfirmasi({
+      judul: "Hapus thumbnail?",
+      teks: "Kartu katalog kembali memakai foto galeri pertama.",
+      label: "Ya, hapus",
+      bahaya: true,
+      jalan: async () => setThumbBaru((await api.del(`/admin/tipe/${id}/thumbnail`)).data.thumbnail),
+    });
   }
 
   async function hapusFoto(f) {
@@ -222,52 +243,57 @@ export default function FormTipe() {
               Satu gambar untuk kartu katalog. Format jpg, png, atau webp, maksimal 2 MB. Tanpa thumbnail, katalog
               memakai foto galeri pertama.
             </p>
-            {id ? (
-              <>
-                <div className="daftar-foto">
-                  {thumbnail ? (
-                    <div className="foto-lama">
-                      <img className="thumb" src={thumbnail} alt="Thumbnail katalog" />
-                      <button
-                        className="btn garis sm"
-                        type="button"
-                        onClick={() => ubahThumbnail(true)}
-                        disabled={thumbSibuk}
-                      >
-                        Hapus thumbnail
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="abu kecil">Belum ada thumbnail.</p>
-                  )}
+            <div
+              className={`kotak-thumb${id ? "" : " mati"}`}
+              aria-busy={thumbSibuk}
+              aria-describedby={galatThumb ? "galat-thumbnail" : undefined}
+            >
+              {!id ? (
+                <div className="kotak-thumb-isi" aria-disabled="true">
+                  <Plus size={22} aria-hidden="true" />
+                  <span>Thumbnail bisa diunggah setelah tipe disimpan</span>
                 </div>
-                <label htmlFor="thumb">{thumbnail ? "Ganti thumbnail" : "Unggah thumbnail"}</label>
-                <div className="unggah-baris">
-                  <input
-                    id="thumb"
-                    ref={inputThumb}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    {...tandai(galatThumb, "thumbnail")}
-                  />
-                  <button
-                    className="btn garis sm"
-                    type="button"
-                    onClick={() => ubahThumbnail(false)}
-                    disabled={thumbSibuk}
-                  >
-                    {thumbSibuk ? "Memproses..." : "Unggah"}
-                  </button>
-                </div>
-                {galatThumb?.errors ? (
-                  <GalatKolom galat={galatThumb} nama="thumbnail" />
-                ) : (
-                  <AlertGalat galat={galatThumb} />
-                )}
-              </>
-            ) : (
-              <p className="abu kecil">Thumbnail bisa diunggah setelah tipe disimpan.</p>
+              ) : thumbnail ? (
+                <>
+                  <img src={thumbnail} alt={`Thumbnail ${t?.nama || "tipe"}`} />
+                  <div className="kotak-thumb-lapis">
+                    <button
+                      type="button"
+                      aria-label="Ganti thumbnail"
+                      onClick={() => inputThumb.current?.click()}
+                      disabled={thumbSibuk}
+                    >
+                      <Camera size={20} aria-hidden="true" />
+                    </button>
+                    <button type="button" aria-label="Hapus thumbnail" onClick={hapusThumbnail} disabled={thumbSibuk}>
+                      <Trash size={20} aria-hidden="true" />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="kotak-thumb-isi"
+                  aria-label="Tambah thumbnail"
+                  onClick={() => inputThumb.current?.click()}
+                  disabled={thumbSibuk}
+                >
+                  <Plus size={22} aria-hidden="true" />
+                  <span>Tambah thumbnail</span>
+                </button>
+              )}
+              {thumbSibuk && <span className="kotak-thumb-putar" role="status" aria-label="Mengunggah thumbnail" />}
+            </div>
+            {id && (
+              <input
+                ref={inputThumb}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                onChange={unggahThumbnail}
+              />
             )}
+            <GalatKolom galat={galatThumb && { errors: { thumbnail: galatThumb } }} nama="thumbnail" />
           </div>
           <div className="sub-foto">
             <h3 className="judul-bagian">Galeri foto</h3>
@@ -309,6 +335,7 @@ export default function FormTipe() {
           </button>
         </div>
       </form>
+      {modalThumb}
       <Modal id="konfirmasi" label="Data sudah benar?">
         <h3>Data sudah benar?</h3>
         <p>Tipe akan disimpan dan katalog diperbarui.</p>

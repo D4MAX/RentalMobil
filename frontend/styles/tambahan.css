@@ -578,9 +578,6 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 .h-admin .sub-foto + .sub-foto { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e3ddd4; }
 .h-admin .daftar-foto { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 16px; }
 .h-admin .foto-lama .btn { min-height: 36px; }
-.h-admin .unggah-baris { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
-.h-admin .unggah-baris input[type="file"] { flex: 1 1 260px; margin: 0; }
-.h-admin .unggah-baris .btn { min-height: 44px; min-width: 110px; justify-content: center; }
 
 /* saringan status di dalam kartu tabel (laporan): tanpa kotak sendiri */
 .h-admin .saring.dalam { padding: 0; margin: 4px 0 16px; }

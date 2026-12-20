@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { barisSewa, namaTipe, rupiah, tanggal } from "@/lib/format";
+import { idTransaksi } from "@/lib/midtrans";
 import { tutupModal } from "@/lib/modal";
 import { METODE, rentang, STATUS_BAYAR, WAJIB_REKENING } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
@@ -35,7 +36,12 @@ export default function DetailPesanan() {
 
   // Cadangan webhook: POST /pemesanan/{id}/sinkron-pembayaran menanyakan Midtrans lewat BE dan menjawab bentuk detail.
   // Hanya untuk pesanan menunggu pembayaran dengan pembayaran sewa yang belum final.
-  const kembaliSnap = ["proses", "tutup"].includes(q.get("bayar"));
+  // ?bayar=proses|tutup dari callback Snap, atau query transaction_status dari pengalihan Midtrans
+  const dariBayar = q.get("bayar") === "proses" || q.has("transaction_status");
+  const kembaliSnap = dariBayar || q.get("bayar") === "tutup";
+  // transaction_id (wajib untuk DANA) dikirim sekali pada sinkron pertama; BE menyimpannya untuk sinkron berikutnya
+  const tid = idTransaksi(q.get("tid") || q.get("transaction_id"));
+  const tidTerkirim = useRef(null);
   const [cek, setCek] = useState({ sibuk: false, pesan: null, habis: false });
   const belumFinal = (x) => x?.status === "menunggu_pembayaran" && x.pembayaran?.status === "menunggu";
 
@@ -44,7 +50,12 @@ export default function DetailPesanan() {
     if (!belumFinal(d)) return false;
     setCek((c) => ({ ...c, sibuk: true, pesan: null }));
     try {
-      const r = await api.post(`/pemesanan/${encodeURIComponent(id)}/sinkron-pembayaran`);
+      const kirimTid = tid && tidTerkirim.current !== tid;
+      const r = await api.post(
+        `/pemesanan/${encodeURIComponent(id)}/sinkron-pembayaran`,
+        kirimTid ? { json: { transaction_id: tid } } : undefined,
+      );
+      if (kirimTid) tidTerkirim.current = tid;
       ganti(r.data);
       if (r.data.status === "dikonfirmasi") setPesanOk("Pembayaran diterima. Pesanan Anda sudah dikonfirmasi.");
       const pesan =
@@ -119,7 +130,7 @@ export default function DetailPesanan() {
 
   return (
     <>
-      {q.get("bayar") === "proses" && belumFinal(d) && (
+      {dariBayar && belumFinal(d) && (
         <div className="alert info" role="status">
           {cek.habis
             ? "Konfirmasi pembayaran belum diterima. Tekan Cek status pembayaran beberapa saat lagi."

@@ -26,6 +26,7 @@ export {
   LockKey,
   MapPin,
   Minus,
+  Plus,
   Prohibit,
   SignOut,
   SquaresFour,

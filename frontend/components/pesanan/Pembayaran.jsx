@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { namaTipe, rupiah } from "@/lib/format";
-import { muatSnap } from "@/lib/midtrans";
+import { idTransaksi, muatSnap } from "@/lib/midtrans";
 import { rentang } from "@/lib/status";
 import Rangka from "@/components/ui/Rangka";
 import { useMuat } from "@/lib/useMuat";
@@ -24,14 +24,23 @@ function simpanToken(id, t) {
   } catch {}
 }
 
+// Alamat detail sesudah bayar; transaction_id (bila ada) diteruskan supaya detail mengirimnya pada sinkron pertama.
+function alamatProses(id, tid) {
+  const p = new URLSearchParams({ bayar: "proses" });
+  if (idTransaksi(tid)) p.set("tid", tid);
+  return `/user/pesanan/${id}?${p}`;
+}
+
 // Halaman pembayaran: tombol membuka jendela Midtrans Snap (metode bayar dipilih di sana).
 export default function Pembayaran() {
   const { id } = useParams();
   const router = useRouter();
+  const q = useSearchParams();
   const {
     data: d,
     galat,
     awal,
+    ganti,
   } = useMuat(async () => (await api.get(`/pemesanan/${encodeURIComponent(id)}`)).data, [id]);
   const [token, setToken] = useState(null);
   const [pesan, setPesan] = useState(null); // { teks, jenis }
@@ -50,6 +59,30 @@ export default function Pembayaran() {
   useEffect(() => {
     if (d && d.status !== "menunggu_pembayaran" && d.status !== "dibatalkan") router.replace(`/user/pesanan/${d.id}`);
   }, [d, router]);
+
+  // Kembali lewat pengalihan Midtrans (query order_id, status_code, transaction_status): lanjut ke detail untuk sinkron
+  const dialihkan = q.has("transaction_status");
+  const tidAlih = q.get("transaction_id");
+  useEffect(() => {
+    if (dialihkan) router.replace(alamatProses(id, tidAlih));
+  }, [dialihkan, tidAlih, id, router]);
+
+  // Kembali dari Midtrans lewat tombol back tidak memicu callback Snap, dan webhook tak sampai ke localhost:
+  // tanya status ke Midtrans lewat BE saat halaman dibuka dan saat dipulihkan dari bfcache.
+  const menunggu = d?.status === "menunggu_pembayaran";
+  const terapkan = useEffectEvent((data) => ganti(data));
+  useEffect(() => {
+    if (!menunggu) return;
+    const cek = () =>
+      api
+        .post(`/pemesanan/${encodeURIComponent(id)}/sinkron-pembayaran`)
+        .then((r) => terapkan(r.data))
+        .catch(() => {}); // gagal/429: tetap tampilkan status terakhir
+    cek();
+    const pulih = (e) => e.persisted && cek();
+    window.addEventListener("pageshow", pulih);
+    return () => window.removeEventListener("pageshow", pulih);
+  }, [menunggu, id]);
 
   if (awal) return <Rangka label="Memuat pesanan" baris={4} polos />;
   if (galat) {
@@ -103,8 +136,8 @@ export default function Pembayaran() {
       }
       const snap = await muatSnap();
       snap.pay(t.token, {
-        onSuccess: () => router.push(`/user/pesanan/${id}?bayar=proses`),
-        onPending: () => router.push(`/user/pesanan/${id}?bayar=proses`),
+        onSuccess: (r) => router.push(alamatProses(id, r?.transaction_id)),
+        onPending: (r) => router.push(alamatProses(id, r?.transaction_id)),
         onError: () => {
           // token mungkin sudah dipakai atau kedaluwarsa: minta token baru di klik berikutnya
           simpanToken(id, null);
