@@ -26,4 +26,12 @@ interface PembayaranGateway
      * @throws \Throwable
      */
     public function batalkanTransaksi(string $orderId): void;
+
+    /**
+     * Status transaksi terkini dalam bentuk yang sama dengan notifikasi webhook (order_id, transaction_status, gross_amount,
+     * payment_type, fraud_status). null = belum ada transaksi (pelanggan belum memilih metode bayar).
+     *
+     * @throws \Throwable bila gateway tidak terjangkau atau menjawab galat
+     */
+    public function statusTransaksi(string $orderId): ?array;
 }

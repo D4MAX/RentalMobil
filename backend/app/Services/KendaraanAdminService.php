@@ -42,6 +42,8 @@ class KendaraanAdminService
             'harga_sopir_per_hari' => $t->harga_sopir_per_hari,
             'harga_lepas_kunci_manual' => $t->harga_lepas_kunci_manual,
             'harga_lepas_kunci_matic' => $t->harga_lepas_kunci_matic,
+            // Thumbnail khusus saja (tanpa cadangan galeri): null = belum diunggah
+            'thumbnail' => $t->thumbnail_path ? Storage::disk('public')->url($t->thumbnail_path) : null,
             'foto' => $foto, 'jumlah_foto' => count($foto),
             'jumlah_unit' => $t->kendaraan_count ?? $t->kendaraan()->count(),
         ];
@@ -175,6 +177,40 @@ class KendaraanAdminService
         });
 
         Storage::disk('public')->delete($path);
+
+        return $tipe->load('foto');
+    }
+
+    /**
+     * Simpan atau ganti thumbnail katalog (kolom tipe_kendaraan.thumbnail_path, terpisah dari galeri tipe_foto); $berkas null
+     * menghapusnya. Berkas lama dihapus dari disk hanya setelah transaksi berhasil; berkas baru dihapus bila transaksi gagal.
+     * Tipe di tempat sampah tidak ditemukan (404), jadi berkasnya tetap tersimpan sampai hapus permanen (folder tipe/{id}).
+     */
+    public function aturThumbnail(Akun $admin, int $id, ?UploadedFile $berkas): TipeKendaraan
+    {
+        $baru = null;
+
+        try {
+            [$tipe, $lama] = DB::transaction(function () use ($admin, $id, $berkas, &$baru) {
+                $tipe = TipeKendaraan::query()->lockForUpdate()->find($id) ?? throw ApiException::tidakDitemukan('Tipe');
+                $lama = $tipe->thumbnail_path;
+                $baru = $berkas?->store("tipe/{$id}/thumbnail", 'public');
+                $tipe->update(['thumbnail_path' => $baru]);
+                LogAktivitas::catat(($berkas ? 'Thumbnail tipe diganti: ' : 'Thumbnail tipe dihapus: ').$tipe->nama, $admin, 'tipe_kendaraan', $id);
+
+                return [$tipe, $lama];
+            });
+        } catch (Throwable $e) {
+            if ($baru) {
+                Storage::disk('public')->delete($baru);
+            }
+
+            throw $e;
+        }
+
+        if ($lama) {
+            Storage::disk('public')->delete($lama);
+        }
 
         return $tipe->load('foto');
     }

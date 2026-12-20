@@ -11,6 +11,7 @@ use App\Http\Requests\Api\ReviewRequest;
 use App\Http\Resources\PemesananUserResource;
 use App\Models\Pemesanan;
 use App\Services\DokumenPdfService;
+use App\Services\MidtransWebhookService;
 use App\Services\PemesananService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,15 @@ class PemesananController extends Controller
             ->findOrFail($id);
 
         return response()->json(['data' => PemesananUserResource::detail($pemesanan)->resolve()]);
+    }
+
+    /** Cadangan webhook Midtrans: tanya status pembayaran yang menunggu, terapkan, lalu kirim detail terbaru (bentuk GET detail). */
+    public function sinkronPembayaran(Request $request, int $id, MidtransWebhookService $midtrans): JsonResponse
+    {
+        Pemesanan::query()->where('id_pelanggan', $request->user()->pelanggan->id_pelanggan)->findOrFail($id); // milik sendiri; selain itu 404
+        $terjawab = $midtrans->sinkronPesanan($id);
+
+        return response()->json($this->show($request, $id)->getData(true) + ['meta' => ['midtrans_terjangkau' => $terjawab]]);
     }
 
     public function bayar(Request $request, int $id): JsonResponse

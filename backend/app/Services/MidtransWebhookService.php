@@ -8,16 +8,22 @@ use App\Models\Pembayaran;
 use App\Models\Pemesanan;
 use App\Models\Pengaturan;
 use App\Models\TipeKendaraan;
+use App\Services\Pembayaran\PembayaranGateway;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
-/** POST /webhook/midtrans (Spek API bagian 7). Idempoten; seluruh perubahan status dalam satu transaksi. */
+/**
+ * POST /webhook/midtrans (Spek API bagian 7). Idempoten; seluruh perubahan status dalam satu transaksi.
+ * sinkronPesanan() adalah cadangan bila webhook telat atau tidak sampai: status ditanyakan ke Midtrans lalu lewat proses() yang sama.
+ */
 class MidtransWebhookService
 {
     public function __construct(
         private KetersediaanService $ketersediaan,
         private PemesananService $pemesanan,
         private RefundService $refund,
+        private PembayaranGateway $gateway,
     ) {}
 
     /** signature_key = sha512(order_id + status_code + gross_amount + ServerKey). Kunci kosong = semua ditolak. */
@@ -54,6 +60,35 @@ class MidtransWebhookService
         if ($refund) {
             $this->refund->lewatMidtrans(...$refund, alasan: 'Unit tidak tersedia saat pembayaran diterima');
         }
+    }
+
+    /**
+     * Tanyakan status setiap pembayaran sewa/perpanjangan yang masih menunggu lalu terapkan seperti notifikasi webhook.
+     * Idempoten (proses() mengabaikan pembayaran yang sudah final). Midtrans galat atau timeout: pembayaran itu dilewati.
+     *
+     * @return bool false bila ada pembayaran yang statusnya gagal ditanyakan
+     */
+    public function sinkronPesanan(int $idPemesanan): bool
+    {
+        $orderIds = Pembayaran::where('id_pemesanan', $idPemesanan)->whereIn('jenis', ['sewa', 'perpanjangan'])
+            ->where('status', 'menunggu')->whereNotNull('order_id_midtrans')->pluck('order_id_midtrans');
+
+        $semuaTerjawab = true;
+        foreach ($orderIds as $orderId) {
+            try {
+                $d = $this->gateway->statusTransaksi($orderId);
+            } catch (Throwable $e) {
+                report($e);
+                $semuaTerjawab = false;
+
+                continue;
+            }
+            if ($d !== null) {
+                $this->proses(['order_id' => $orderId] + $d);
+            }
+        }
+
+        return $semuaTerjawab;
     }
 
     /** @return array{0:int,1:string,2:int}|null id_pembayaran, order_id, jumlah bila refund Midtrans perlu dipanggil */
@@ -256,7 +291,7 @@ class MidtransWebhookService
         $mulai = $pemesanan->tgl_mulai->toDateString();
         $kembali = $pemesanan->tgl_kembali->toDateString();
 
-        if (($this->ketersediaan->sisaUnit($mulai, $kembali, $pemesanan->id_tipe)[$pemesanan->id_tipe] ?? 0) < 1) {
+        if (($this->ketersediaan->sisaUnit($mulai, $kembali, $pemesanan->id_tipe, $pemesanan->transmisi)[$pemesanan->id_tipe] ?? 0) < 1) {
             return false;
         }
         if ($pemesanan->jenis_sewa === 'dengan_sopir') {

@@ -76,9 +76,7 @@ class PemesananService
                 throw new ApiException('Selesaikan atau batalkan pesanan yang menunggu pembayaran lebih dulu', 'PESANAN_MENUNGGU_ADA');
             }
 
-            if (($this->ketersediaan->sisaUnit($mulai, $kembali, $tipe->id_tipe)[$tipe->id_tipe] ?? 0) < 1) {
-                throw new ApiException('Mobil sudah dipesan pada tanggal tersebut', 'UNIT_TIDAK_TERSEDIA');
-            }
+            $this->periksaUnit($mulai, $kembali, $tipe->id_tipe, $sopir ? null : $d['transmisi'], 'pada tanggal tersebut');
 
             if ($sopir) {
                 $sisaSopir = $this->ketersediaan->sisaSopir($mulai, $kembali);
@@ -162,6 +160,12 @@ class PemesananService
             }
             if ($pemesanan->status !== 'menunggu_pembayaran') {
                 throw new ApiException('Status pesanan tidak valid untuk pembayaran', 'STATUS_TIDAK_VALID');
+            }
+            // Unit transmisi itu bisa saja dinonaktifkan admin selama pesanan menunggu; pesanan ini sendiri tidak dihitung
+            if ($pemesanan->transmisi) {
+                TipeKendaraan::query()->lockForUpdate()->find($pemesanan->id_tipe);
+                $this->periksaUnit($pemesanan->tgl_mulai->toDateString(), $pemesanan->tgl_kembali->toDateString(),
+                    $pemesanan->id_tipe, $pemesanan->transmisi, 'pada tanggal tersebut', $pemesanan->id_pemesanan);
             }
 
             $urut = Pembayaran::where('id_pemesanan', $pemesanan->id_pemesanan)->where('jenis', 'sewa')->count() + 1;
@@ -260,9 +264,7 @@ class PemesananService
         $sampai = $pemesanan->tgl_kembali->copy()->addDays($tambahHari)->toDateString();
 
         // Pesanan ini tidak ikut terhitung di rentang baru (tgl_kembali-nya sebelum $dari): ia tetap memegang unitnya
-        if (($this->ketersediaan->sisaUnit($dari, $sampai, $pemesanan->id_tipe)[$pemesanan->id_tipe] ?? 0) < 1) {
-            throw new ApiException('Mobil sudah dipesan pada hari tambahan tersebut', 'UNIT_TIDAK_TERSEDIA');
-        }
+        $this->periksaUnit($dari, $sampai, $pemesanan->id_tipe, $pemesanan->transmisi, 'pada hari tambahan tersebut');
         if ($pemesanan->jenis_sewa === 'dengan_sopir') {
             $sisa = $this->ketersediaan->sisaSopir($dari, $sampai);
             if ($sisa !== null && $sisa < 1) {
@@ -497,6 +499,21 @@ class PemesananService
         if ($total > $maks) {
             throw new ApiException('Total biaya Rp '.number_format($total, 0, ',', '.').' melebihi batas Rp '
                 .number_format($maks, 0, ',', '.').', hubungi admin', 'TOTAL_MELEBIHI_BATAS', 422);
+        }
+    }
+
+    /**
+     * Tipe penuh pada rentang: 409 UNIT_TIDAK_TERSEDIA (seperti dulu). Lepas kunci ($transmisi terisi) dan tipe masih punya
+     * unit tetapi bukan transmisi itu (tidak ada sama sekali, atau sudah dipesan semua): 422 TRANSMISI_TIDAK_TERSEDIA.
+     */
+    private function periksaUnit(string $mulai, string $akhir, int $idTipe, ?string $transmisi, string $kapan, ?int $kecuali = null): void
+    {
+        if (($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, null, $kecuali)[$idTipe] ?? 0) < 1) {
+            throw new ApiException("Mobil sudah dipesan {$kapan}", 'UNIT_TIDAK_TERSEDIA');
+        }
+        if ($transmisi && ($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, $transmisi, $kecuali)[$idTipe] ?? 0) < 1) {
+            throw new ApiException("Mobil transmisi {$transmisi} tidak tersedia {$kapan}. Pilih transmisi lain atau ubah tanggal.",
+                'TRANSMISI_TIDAK_TERSEDIA', 422);
         }
     }
 

@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * /admin/tipe (Spek API bagian 8). Ubah tipe adalah POST /admin/tipe/{id} (multipart/form-data, foto opsional): PHP tidak
  * mengurai multipart pada PUT, jadi tidak ada PUT dan tidak perlu field `_method`. Foto yang dikirim ditambahkan
- * (total maks 3); satu foto dihapus lewat DELETE /admin/tipe/{id}/foto/{id_foto}.
+ * (total maks 3); satu foto dihapus lewat DELETE /admin/tipe/{id}/foto/{id_foto}. Thumbnail katalog terpisah dari galeri:
+ * POST/DELETE /admin/tipe/{id}/thumbnail.
  */
 class TipeAdminController extends Controller
 {
@@ -56,6 +57,24 @@ class TipeAdminController extends Controller
         $tipe = $this->kendaraan->hapusFoto($request->user(), $id, $idFoto);
 
         return response()->json(['data' => $this->kendaraan->bentukTipe($tipe)]);
+    }
+
+    public function simpanThumbnail(Request $request, int $id): JsonResponse
+    {
+        $request->validate(['thumbnail' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048']], [
+            'thumbnail.required' => 'Pilih berkas thumbnail',
+            'thumbnail.file' => 'Thumbnail harus berupa berkas',
+            'thumbnail.mimes' => 'Thumbnail harus berformat jpg, png, atau webp',
+            'thumbnail.max' => 'Thumbnail maksimal 2 MB',
+        ]);
+        $tipe = $this->kendaraan->aturThumbnail($request->user(), $id, $request->file('thumbnail'));
+
+        return response()->json(['data' => $this->kendaraan->bentukTipe($tipe)]);
+    }
+
+    public function hapusThumbnail(Request $request, int $id): JsonResponse
+    {
+        return response()->json(['data' => $this->kendaraan->bentukTipe($this->kendaraan->aturThumbnail($request->user(), $id, null))]);
     }
 
     public function destroy(Request $request, int $id)

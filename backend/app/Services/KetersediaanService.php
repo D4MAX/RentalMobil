@@ -27,19 +27,22 @@ class KetersediaanService
 
     /**
      * Sisa unit per tipe pada rentang [mulai, akhir]: nilai minimum di antara semua hari.
+     * Dengan $transmisi (lepas kunci): per hari min(unit transmisi itu - pesanan transmisi itu, semua unit - semua pesanan);
+     * pesanan dengan sopir (transmisi null) boleh memakai unit mana saja, jadi hanya ikut di suku kedua.
+     * $kecuali: id pesanan yang tidak dihitung (pesanan itu sendiri saat bayar ulang).
      * @return array<int,int> id_tipe => sisa_unit (tipe tanpa unit tersedia bernilai 0)
      */
-    public function sisaUnit(string $mulai, string $akhir, ?int $idTipe = null): array
+    public function sisaUnit(string $mulai, string $akhir, ?int $idTipe = null, ?string $transmisi = null, ?int $kecuali = null): array
     {
-        $kapasitas = Kendaraan::query()
+        $unit = Kendaraan::query()
             ->when($idTipe, fn ($q) => $q->where('id_tipe', $idTipe))
             ->where('status', 'tersedia')
-            ->selectRaw('id_tipe, count(*) as jumlah')
-            ->groupBy('id_tipe')
-            ->pluck('jumlah', 'id_tipe');
+            ->get(['id_tipe', 'transmisi'])
+            ->groupBy('id_tipe');
 
         $pesanan = self::pesananAktif($mulai, $akhir, $idTipe)
-            ->get(['id_tipe', 'tgl_mulai', 'tgl_kembali'])
+            ->when($kecuali, fn ($q) => $q->whereKeyNot($kecuali))
+            ->get(['id_tipe', 'transmisi', 'tgl_mulai', 'tgl_kembali'])
             ->groupBy('id_tipe');
 
         $hari = [];
@@ -48,18 +51,32 @@ class KetersediaanService
         }
 
         $hasil = [];
-        foreach ($kapasitas as $tipe => $kap) {
-            $terendah = (int) $kap;
+        foreach ($unit as $tipe => $daftar) {
+            $kap = $daftar->count();
+            $kapT = $transmisi ? $daftar->where('transmisi', $transmisi)->count() : $kap;
+            $terendah = min($kap, $kapT);
             foreach ($hari as $d) {
-                $terpakai = ($pesanan[$tipe] ?? collect())
-                    ->filter(fn ($p) => $p->tgl_mulai->lte($d) && $p->tgl_kembali->gte($d))
-                    ->count();
-                $terendah = min($terendah, (int) $kap - $terpakai);
+                $hariItu = ($pesanan[$tipe] ?? collect())->filter(fn ($p) => $p->tgl_mulai->lte($d) && $p->tgl_kembali->gte($d));
+                $terendah = min($terendah, $kap - $hariItu->count());
+                if ($transmisi) {
+                    $terendah = min($terendah, $kapT - $hariItu->where('transmisi', $transmisi)->count());
+                }
             }
             $hasil[$tipe] = max(0, $terendah);
         }
 
         return $hasil;
+    }
+
+    /**
+     * Transmisi yang punya unit aktif (status tersedia, tidak terhapus) per tipe, tanpa melihat tanggal.
+     * @return array<int, list<string>> id_tipe => ["manual", "matic"]
+     */
+    public function transmisiTersedia(array $idTipe): array
+    {
+        return Kendaraan::query()->whereIn('id_tipe', $idTipe)->where('status', 'tersedia')
+            ->distinct()->orderBy('transmisi')->get(['id_tipe', 'transmisi'])
+            ->groupBy('id_tipe')->map(fn ($u) => $u->pluck('transmisi')->all())->all();
     }
 
     /**

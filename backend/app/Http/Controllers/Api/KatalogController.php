@@ -20,21 +20,22 @@ class KatalogController extends Controller
     {
         $mulai = $request->input('tgl_mulai');
         $akhir = CarbonImmutable::parse($mulai)->addDays((int) $request->input('durasi') - 1)->toDateString();
-        $sisa = $this->ketersediaan->sisaUnit($mulai, $akhir);
+        // Filter transmisi: sisa dihitung khusus unit transmisi itu (lihat KetersediaanService::sisaUnit)
+        $sisa = $this->ketersediaan->sisaUnit($mulai, $akhir, null, $request->input('transmisi'));
 
         $tipe = TipeKendaraan::query()
             ->with('foto')
             ->whereIn('id_tipe', array_keys(array_filter($sisa)))
             ->when($request->filled('kursi'), fn ($q) => $q->where('kursi', $request->integer('kursi')))
-            ->when($request->filled('transmisi'), fn ($q) => $q->whereHas('kendaraan',
-                fn ($k) => $k->where('transmisi', $request->input('transmisi'))->where('status', 'tersedia')))
             ->orderBy('nama')->orderBy('tahun')
             ->get();
 
         $rating = $this->ratingRata($tipe->pluck('id_tipe')->all());
-        $tipe->each(function ($t) use ($sisa, $rating) {
+        $transmisi = $this->ketersediaan->transmisiTersedia($tipe->pluck('id_tipe')->all());
+        $tipe->each(function ($t) use ($sisa, $rating, $transmisi) {
             $t->sisa_unit = $sisa[$t->id_tipe];
             $t->rating_rata = $rating[$t->id_tipe] ?? null;
+            $t->transmisi_unit = $transmisi[$t->id_tipe] ?? [];
         });
 
         return response()->json(['data' => TipeKatalogResource::collection($tipe)->resolve()]);
@@ -47,9 +48,10 @@ class KatalogController extends Controller
         if ($request->filled('tgl_mulai') && $request->filled('durasi')) {
             $akhir = CarbonImmutable::parse($request->input('tgl_mulai'))
                 ->addDays($request->integer('durasi') - 1)->toDateString();
-            $tipe->sisa_unit = $this->ketersediaan->sisaUnit($request->input('tgl_mulai'), $akhir, $id)[$id] ?? 0;
+            $tipe->sisa_unit = $this->ketersediaan->sisaUnit($request->input('tgl_mulai'), $akhir, $id, $request->input('transmisi'))[$id] ?? 0;
         }
         $tipe->rating_rata = $this->ratingRata([$id])[$id] ?? null;
+        $tipe->transmisi_unit = $this->ketersediaan->transmisiTersedia([$id])[$id] ?? [];
 
         $review = Review::query()
             ->where('tampil_di_katalog', true)

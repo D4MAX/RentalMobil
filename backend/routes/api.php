@@ -47,6 +47,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/pemesanan', [PemesananController::class, 'index']);
             Route::get('/pemesanan/{id}', [PemesananController::class, 'show'])->whereNumber('id');
             Route::post('/pemesanan/{id}/pembayaran', [PemesananController::class, 'bayar'])->whereNumber('id');
+            Route::post('/pemesanan/{id}/sinkron-pembayaran', [PemesananController::class, 'sinkronPembayaran'])->whereNumber('id')
+                ->middleware('throttle:sinkron-pembayaran');
             Route::post('/pemesanan/{id}/perpanjang', [PemesananController::class, 'perpanjang'])->whereNumber('id');
             Route::post('/pemesanan/{id}/perpanjang/pembayaran', [PemesananController::class, 'bayarPerpanjangan'])->whereNumber('id');
             Route::post('/pemesanan/{id}/batalkan', [PemesananController::class, 'batalkan'])->whereNumber('id');
@@ -71,6 +73,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}', 'update'); // multipart saja; foto opsional (ditambahkan), tanpa _method
                 Route::delete('/{id}', 'destroy');
                 Route::delete('/{id}/foto/{id_foto}', 'hapusFoto')->whereNumber('id_foto'); // foto satuan dihapus permanen
+                Route::post('/{id}/thumbnail', 'simpanThumbnail'); // multipart, field thumbnail; mengganti yang lama
+                Route::delete('/{id}/thumbnail', 'hapusThumbnail');
             });
 
             // Tempat sampah (soft delete tipe dan unit)

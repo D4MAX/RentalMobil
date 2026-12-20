@@ -14,6 +14,7 @@ use RuntimeException;
  *  - Snap:   POST {snap_url}                       https://docs.midtrans.com/reference/create-snap-transaction (token)
  *  - Refund: POST {api_url}/v2/{order_id}/refund   body refund_key, amount, reason; https://docs.midtrans.com/reference/refund-transaction
  *  - Cancel: POST {api_url}/v2/{order_id}/cancel   tanpa body;                      https://docs.midtrans.com/reference/cancel-transaction
+ *  - Status: GET  {api_url}/v2/{order_id}/status   tanpa body;                      https://docs.midtrans.com/reference/get-transaction-status
  * BELUM DICOBA ke sandbox sungguhan (tidak ada kunci saat ini). Yang tidak terdokumentasi dan karena itu dijaga:
  * kode status ada di body ("status_code") dan bisa berbeda dari kode HTTP, jadi body ikut diperiksa; perilaku cancel
  * untuk order yang belum punya transaksi tidak dijelaskan, jadi galatnya dianggap wajar (pemanggil best effort).
@@ -59,6 +60,22 @@ class MidtransGateway implements PembayaranGateway
     public function batalkanTransaksi(string $orderId): void
     {
         $this->periksa($this->http()->post($this->urlOrder($orderId, 'cancel')));
+    }
+
+    /** status_code "404" (di body, kode HTTP bisa 200 atau 404) = order belum punya transaksi. Status lain membawa transaction_status. */
+    public function statusTransaksi(string $orderId): ?array
+    {
+        $respons = $this->http()->get($this->urlOrder($orderId, 'status'));
+        if ((string) $respons->json('status_code') === '404') {
+            return null;
+        }
+        $respons->throw();
+
+        if ($respons->json('transaction_status')) {
+            return $respons->json();
+        }
+
+        throw new RuntimeException('Status Midtrans tidak terbaca ('.$respons->json('status_code', '?').'): '.$respons->json('status_message', 'tanpa pesan'));
     }
 
     private function urlOrder(string $orderId, string $aksi): string

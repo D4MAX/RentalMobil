@@ -51,7 +51,7 @@ class PemesananTest extends TestCase
             'harga_sopir_per_hari' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
         for ($i = 0; $i < $unit; $i++) {
             Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => "N {$t->id_tipe}{$i} AB",
-                'warna' => 'Putih', 'transmisi' => 'manual', 'status' => 'tersedia']);
+                'warna' => 'Putih', 'transmisi' => 'matic', 'status' => 'tersedia']); // = transmisi bawaan kunci()
         }
 
         return $t;

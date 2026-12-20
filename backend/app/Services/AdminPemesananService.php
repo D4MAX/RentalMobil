@@ -473,11 +473,17 @@ class AdminPemesananService
         });
     }
 
+    /** Log hanya bila isi berubah, beserta isinya (riwayat catatan; hanya tampil di detail admin). Kolom aksi bertipe text. */
     public function simpanCatatan(Akun $admin, int $id, ?string $catatan): array
     {
         return DB::transaction(function () use ($admin, $id, $catatan) {
-            $this->kunciPesanan($id)->update(['catatan_admin' => $catatan]);
-            LogAktivitas::catat('Catatan admin diperbarui', $admin, 'pemesanan', $id);
+            $pesanan = $this->kunciPesanan($id);
+            if ($pesanan->catatan_admin !== $catatan) {
+                $lama = $pesanan->catatan_admin;
+                $pesanan->update(['catatan_admin' => $catatan]);
+                LogAktivitas::catat($catatan === null ? "Catatan admin dihapus: \"{$lama}\"" : "Catatan admin diperbarui: \"{$catatan}\"",
+                    $admin, 'pemesanan', $id);
+            }
 
             return ['catatan_admin' => $catatan];
         });

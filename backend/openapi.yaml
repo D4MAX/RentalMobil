@@ -500,7 +500,7 @@ paths:
       tags:
         - Katalog
       summary: Daftar tipe tersedia menurut tanggal
-      description: Tipe dengan sisa_unit 0 tidak ditampilkan.
+      description: "Tipe dengan sisa_unit 0 tidak ditampilkan. transmisi_tersedia: transmisi yang bisa dipesan lepas kunci (punya unit aktif tidak terhapus DAN tarifnya diisi), tanpa melihat tanggal; tarif lepas kunci transmisi lain bernilai null. thumbnail: URL thumbnail khusus tipe (terpisah dari galeri); bila belum ada, foto galeri pertama; bila galeri kosong, null. galeri: URL foto galeri (tipe_foto, urut urutan) tanpa thumbnail khusus. foto: sama dengan galeri (kompatibilitas)."
       security: []
       parameters:
         - name: tgl_mulai
@@ -532,7 +532,7 @@ paths:
             type: string
             enum: [any, manual, matic]
             default: any
-          description: "manual, matic, atau any untuk semua. Tipe tampil bila punya minimal satu unit tersedia dengan transmisi itu."
+          description: "manual, matic, atau any untuk semua. Tipe tampil bila unit transmisi itu masih tersisa pada rentang tanggal (sisa_unit dihitung khusus transmisi itu)."
       responses:
         "200":
           description: Berhasil
@@ -551,9 +551,16 @@ paths:
                     tarif: &id001
                       dengan_sopir: 650000
                       lepas_kunci_manual: 300000
-                      lepas_kunci_matic: 350000
-                    foto: &id002
+                      lepas_kunci_matic: null
+                    transmisi_tersedia: &id004
+                      - manual
+                    thumbnail: https://contoh.id/storage/tipe/1/thumbnail/kartu.webp
+                    galeri: &id002
                       - https://contoh.id/brio-1.jpg
+                      - https://contoh.id/brio-2.jpg
+                    foto: &id005
+                      - https://contoh.id/brio-1.jpg
+                      - https://contoh.id/brio-2.jpg
                     rating_rata: 4.8
                     sisa_unit: 2
                   - id: 2
@@ -563,6 +570,9 @@ paths:
                     kursi: 7
                     bahan_bakar: bensin
                     tarif: *id001
+                    transmisi_tersedia: *id004
+                    thumbnail: https://contoh.id/brio-1.jpg
+                    galeri: *id002
                     foto: *id002
                     rating_rata: 4.8
                     sisa_unit: 1
@@ -573,6 +583,7 @@ paths:
       tags:
         - Katalog
       summary: Detail tipe
+      description: "Bentuk sama dengan elemen daftar (tarif, transmisi_tersedia, thumbnail dengan cadangan galeri, galeri, foto, sisa_unit), ditambah review."
       security: []
       parameters:
         - name: id
@@ -598,12 +609,12 @@ paths:
                   kursi: 5
                   bahan_bakar: bensin
                   tarif: *id001
+                  transmisi_tersedia: *id004
+                  thumbnail: https://contoh.id/storage/tipe/1/thumbnail/kartu.webp
+                  galeri: *id002
                   foto: *id002
                   rating_rata: 4.8
                   sisa_unit: 2
-                  spesifikasi:
-                    transmisi: manual atau matic
-                    bagasi: ukuran sedang
                   review:
                     - nama: Budi
                       rating: 5
@@ -685,7 +696,7 @@ paths:
                 message: Mobil sudah dipesan pada tanggal tersebut
                 code: UNIT_TIDAK_TERSEDIA
         "422":
-          description: "Validasi (VALIDASI_GAGAL), atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
+          description: "Validasi (VALIDASI_GAGAL); TRANSMISI_TIDAK_TERSEDIA (lepas kunci: tipe masih punya unit kosong pada rentang itu tetapi bukan transmisi yang dipilih; tipe penuh tetap 409 UNIT_TIDAK_TERSEDIA); atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
           content:
             application/json:
               schema:
@@ -852,7 +863,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
-          description: Sudah lewat 1 jam
+          description: "Sudah lewat 1 jam (PEMBAYARAN_KEDALUWARSA); lepas kunci: tipe penuh pada rentang pesanan (UNIT_TIDAK_TERSEDIA)"
           content:
             application/json:
               schema:
@@ -861,7 +872,7 @@ paths:
                 message: Pembayaran tidak diterima dalam 1 jam
                 code: PEMBAYARAN_KEDALUWARSA
         "422":
-          description: "TOTAL_MELEBIHI_BATAS: total_biaya pesanan melebihi RENTAL_MAKS_TOTAL_BIAYA; Midtrans tidak dipanggil, percobaan ditandai gagal"
+          description: "TOTAL_MELEBIHI_BATAS: total_biaya pesanan melebihi RENTAL_MAKS_TOTAL_BIAYA; Midtrans tidak dipanggil, percobaan ditandai gagal. TRANSMISI_TIDAK_TERSEDIA (lepas kunci): unit kosong yang tersisa pada rentang pesanan bukan transmisi pesanan (pesanan ini sendiri tidak dihitung); tipe penuh dijawab 409 UNIT_TIDAK_TERSEDIA. Tidak ada percobaan baru"
           content:
             application/json:
               schema:
@@ -869,6 +880,64 @@ paths:
               example:
                 message: Total biaya Rp 200.000.000.000 melebihi batas Rp 300.000.000, hubungi admin
                 code: TOTAL_MELEBIHI_BATAS
+  /api/v1/pemesanan/{id}/sinkron-pembayaran:
+    post:
+      tags:
+        - Pemesanan (user)
+      summary: Sinkronkan status pembayaran dari Midtrans (cadangan webhook)
+      description: "Tanpa body. Untuk setiap pembayaran sewa/perpanjangan yang masih menunggu, server memanggil GET {api_url}/v2/{order_id}/status Midtrans lalu menerapkan hasilnya dengan logika yang sama dengan POST /webhook/midtrans: settlement/capture (fraud accept) lunas atau dikonfirmasi, pending tanpa perubahan, expire membatalkan pesanan (perpanjangan: hanya pembayarannya gagal), deny/cancel pembayaran gagal; transaksi belum ada di Midtrans: tanpa perubahan. Idempoten: pembayaran yang sudah final tidak ditanyakan lagi. Midtrans galat, timeout, atau server key kosong: tetap 200 dengan status saat ini tanpa perubahan dan meta.midtrans_terjangkau false. Hanya pemilik pesanan (selain itu 404; admin 403). Throttle 10 per menit per akun."
+      security:
+        - bearerAuth: []
+      parameters:
+        - *id003
+      responses:
+        "200":
+          description: "Bentuk sama dengan GET /pemesanan/{id} ditambah meta.midtrans_terjangkau"
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                data:
+                  id: 15
+                  nomor: PSN-0015
+                  status: dikonfirmasi
+                  pembayaran:
+                    metode: qris
+                    status: lunas
+                    kode_pembayaran: PSN-0015-1
+                  label_status_tampilan: Dikonfirmasi
+                meta:
+                  midtrans_terjangkau: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Bukan akun pelanggan (admin)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Akses ditolak
+                code: AKSES_DITOLAK
+        "404":
+          description: Pesanan tidak ada atau milik akun lain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Data tidak ditemukan
+                code: TIDAK_DITEMUKAN
+        "429":
+          description: Lebih dari 10 kali per menit per akun
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Terlalu banyak percobaan, coba lagi nanti
+                code: TERLALU_BANYAK_PERCOBAAN
   /api/v1/pemesanan/{id}/perpanjang:
     post:
       tags:
@@ -924,7 +993,7 @@ paths:
                 message: Pesanan tidak ditemukan
                 code: TIDAK_DITEMUKAN
         "409":
-          description: "STATUS_TIDAK_VALID (bukan berjalan), PERPANJANGAN_MENUNGGU, UNIT_TIDAK_TERSEDIA, SOPIR_TIDAK_TERSEDIA"
+          description: "STATUS_TIDAK_VALID (bukan berjalan), PERPANJANGAN_MENUNGGU, UNIT_TIDAK_TERSEDIA, SOPIR_TIDAK_TERSEDIA (dengan sopir). Lepas kunci: unit kosong di hari tambahan bukan transmisi pesanan: 422 TRANSMISI_TIDAK_TERSEDIA"
           content:
             application/json:
               schema:
@@ -1382,6 +1451,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Simpan catatan admin
+      description: 'Bila isinya benar-benar berubah, dicatat di log aktivitas atas nama admin beserta isinya: Catatan admin diperbarui: "<isi baru>", atau saat dikosongkan Catatan admin dihapus: "<isi lama>". Isi tidak dipotong (kolom aksi bertipe text). Menyimpan isi yang sama tidak menambah log. Riwayat hanya tampil di log_aktivitas detail admin, tidak di detail pelanggan maupun nota; teks dikirim apa adanya, dan tampilan wajib meloloskan HTML.'
       security:
         - bearerAuth: []
       parameters:
@@ -1864,6 +1934,7 @@ paths:
                     harga_sopir_per_hari: 650000
                     harga_lepas_kunci_manual: 300000
                     harga_lepas_kunci_matic: 350000
+                    thumbnail: null
                     foto: 3
                     jumlah_unit: 3
         "401":
@@ -2025,6 +2096,7 @@ paths:
                   harga_sopir_per_hari: 650000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
+                  thumbnail: null
                   foto: 3
                   jumlah_unit: 3
         "401":
@@ -2041,6 +2113,132 @@ paths:
                 errors:
                   nama:
                     - Tipe Avanza 2022 dengan merk Toyota sudah ada.
+  /api/v1/admin/tipe/{id}/thumbnail:
+    post:
+      tags:
+        - Admin - Tipe
+      summary: Unggah atau ganti thumbnail katalog
+      description: "Thumbnail kartu katalog, terpisah dari galeri (tipe_foto tidak berubah). Mengganti thumbnail lama; berkas lama dihapus dari storage setelah berhasil. Dicatat di log aktivitas."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+          description: ID tipe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - thumbnail
+              properties:
+                thumbnail:
+                  type: string
+                  format: binary
+                  description: jpg, png, atau webp; maks 2 MB
+      responses:
+        "200":
+          description: Berhasil; data adalah tipe admin (thumbnail = URL thumbnail khusus)
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                data:
+                  id: 1
+                  nama: Brio
+                  merk: Honda
+                  tahun: 2022
+                  kursi: 5
+                  bahan_bakar: bensin
+                  harga_sopir_per_hari: 650000
+                  harga_lepas_kunci_manual: 300000
+                  harga_lepas_kunci_matic: 350000
+                  thumbnail: http://127.0.0.1:8000/storage/tipe/1/thumbnail/kartu.webp
+                  foto:
+                    - id: 8
+                      url: http://127.0.0.1:8000/storage/tipe/1/a.jpg
+                  jumlah_foto: 1
+                  jumlah_unit: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Tipe tidak ada (termasuk tipe di tempat sampah)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Tipe tidak ditemukan
+                code: TIDAK_DITEMUKAN
+        "422":
+          description: Berkas tidak ada, bukan jpg/png/webp, atau lebih dari 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Thumbnail harus berformat jpg, png, atau webp
+                code: VALIDASI_GAGAL
+                errors:
+                  thumbnail:
+                    - Thumbnail harus berformat jpg, png, atau webp
+    delete:
+      tags:
+        - Admin - Tipe
+      summary: Hapus thumbnail katalog
+      description: "Menghapus thumbnail khusus beserta berkasnya; katalog kembali memakai foto galeri pertama. Tetap 200 walau tipe belum punya thumbnail. Galeri tidak berubah."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+          description: ID tipe
+      responses:
+        "200":
+          description: Berhasil; data adalah tipe admin dengan thumbnail null
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                data:
+                  id: 1
+                  nama: Brio
+                  merk: Honda
+                  tahun: 2022
+                  kursi: 5
+                  bahan_bakar: bensin
+                  harga_sopir_per_hari: 650000
+                  harga_lepas_kunci_manual: 300000
+                  harga_lepas_kunci_matic: 350000
+                  thumbnail: null
+                  foto:
+                    - id: 8
+                      url: http://127.0.0.1:8000/storage/tipe/1/a.jpg
+                  jumlah_foto: 1
+                  jumlah_unit: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Tipe tidak ada (termasuk tipe di tempat sampah)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Tipe tidak ditemukan
+                code: TIDAK_DITEMUKAN
   /api/v1/admin/tipe/{id}/foto/{id_foto}:
     delete:
       tags:
@@ -2082,6 +2280,7 @@ paths:
                   harga_sopir_per_hari: 650000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
+                  thumbnail: null
                   foto:
                     - id: 8
                       url: http://127.0.0.1:8000/storage/tipe/1/contoh.jpg

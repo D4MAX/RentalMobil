@@ -195,18 +195,48 @@ class AdminPemesananBacaTest extends TestCase
         [$admin, $token] = $this->buatAdmin();
         [$budi] = $this->buatPelanggan();
         $p = $this->buatPesanan($budi, $this->buatTipe(1), ['status' => 'dikonfirmasi']);
+        $url = self::API.'/'.$p->id_pemesanan.'/catatan';
+        $riwayat = fn () => collect($this->sebagai($token, 'GET', self::API.'/'.$p->id_pemesanan)->assertOk()->json('data.log_aktivitas'))
+            ->filter(fn ($l) => str_starts_with($l['aksi'], 'Catatan admin'))->values();
 
-        $this->sebagai($token, 'PUT', self::API.'/'.$p->id_pemesanan.'/catatan', ['catatan_admin' => 'Sudah dihubungi, refund via transfer BCA'])
-            ->assertOk()->assertJsonPath('data.catatan_admin', 'Sudah dihubungi, refund via transfer BCA');
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => 'Sudah dihubungi'])->assertOk()->assertJsonPath('data.catatan_admin', 'Sudah dihubungi');
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => 'Refund via <b>BCA</b>'])->assertOk();
+        $this->assertSame('Refund via <b>BCA</b>', $p->fresh()->catatan_admin);
 
-        $this->assertSame('Sudah dihubungi, refund via transfer BCA', $p->fresh()->catatan_admin);
-        $this->assertDatabaseHas('log_aktivitas', ['id_objek' => $p->id_pemesanan, 'id_akun' => $admin->id_akun, 'pelaku' => 'admin', 'aksi' => 'Catatan admin diperbarui']);
+        // Isi sama: tidak menambah log
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => 'Refund via <b>BCA</b>'])->assertOk();
+        $log = $riwayat();
+        $this->assertSame(['Catatan admin diperbarui: "Sudah dihubungi"', 'Catatan admin diperbarui: "Refund via <b>BCA</b>"'], $log->pluck('aksi')->all());
+        $this->assertSame([$admin->nama_tampil, $admin->nama_tampil], $log->pluck('oleh')->all());
 
-        // Boleh dikosongkan, tetapi field harus dikirim; pesanan lain 404
-        $this->sebagai($token, 'PUT', self::API.'/'.$p->id_pemesanan.'/catatan', ['catatan_admin' => null])->assertOk();
+        // Dikosongkan: log memuat isi lama
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => null])->assertOk();
         $this->assertNull($p->fresh()->catatan_admin);
-        $this->sebagai($token, 'PUT', self::API.'/'.$p->id_pemesanan.'/catatan', [])->assertStatus(422)->assertJsonValidationErrors('catatan_admin');
+        $this->assertSame('Catatan admin dihapus: "Refund via <b>BCA</b>"', $riwayat()->last()['aksi']);
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => null])->assertOk();
+        $this->assertCount(3, $riwayat());
+
+        // Catatan sepanjang batas (2000 karakter) tersimpan utuh di log
+        $panjang = str_repeat('a', 2000);
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => $panjang])->assertOk();
+        $this->assertSame('Catatan admin diperbarui: "'.$panjang.'"', $riwayat()->last()['aksi']);
+        $this->sebagai($token, 'PUT', $url, ['catatan_admin' => $panjang.'a'])->assertStatus(422);
+
+        $this->sebagai($token, 'PUT', $url, [])->assertStatus(422)->assertJsonValidationErrors('catatan_admin');
         $this->sebagai($token, 'PUT', self::API.'/9999/catatan', ['catatan_admin' => 'x'])->assertNotFound();
+    }
+
+    public function test_pelanggan_tidak_melihat_riwayat_catatan_admin(): void
+    {
+        [, $token] = $this->buatAdmin();
+        [$budi, $tokenBudi] = $this->buatPelanggan();
+        $p = $this->buatPesanan($budi, $this->buatTipe(1), ['status' => 'dikonfirmasi']);
+        $this->sebagai($token, 'PUT', self::API.'/'.$p->id_pemesanan.'/catatan', ['catatan_admin' => 'RAHASIA-CATATAN'])->assertOk();
+
+        $r = $this->sebagai($tokenBudi, 'GET', '/api/v1/pemesanan/'.$p->id_pemesanan)->assertOk();
+        $this->assertStringNotContainsString('RAHASIA-CATATAN', $r->getContent());
+        $this->assertArrayNotHasKey('log_aktivitas', $r->json('data'));
+        $this->assertStringNotContainsString('RAHASIA-CATATAN', app(\App\Services\DokumenPdfService::class)->notaHtml($p->fresh()));
     }
 
     public function test_user_tidak_bisa_mengubah_catatan_dan_tidak_ada_endpoint_pembatalan_admin(): void

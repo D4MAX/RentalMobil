@@ -20,6 +20,9 @@ class PembayaranGatewayPalsu implements PembayaranGateway
 
     public bool $gagalRefund = false;
 
+    /** order_id => jawaban status untuk tes; tanpa isian = belum ada transaksi */
+    public array $statusTransaksi = [];
+
     public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit): TransaksiPembayaran
     {
         if ($this->gagalBuat) {
@@ -44,5 +47,10 @@ class PembayaranGatewayPalsu implements PembayaranGateway
             throw new RuntimeException('Gateway palsu: gagal membatalkan transaksi');
         }
         $this->batalDicatat[] = $orderId;
+    }
+
+    public function statusTransaksi(string $orderId): ?array
+    {
+        return $this->statusTransaksi[$orderId] ?? null;
     }
 }
