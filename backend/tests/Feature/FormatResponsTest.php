@@ -112,7 +112,7 @@ class FormatResponsTest extends TestCase
     public function test_galat_429_memuat_status_gagal_dan_header_retry_after_tetap(): void
     {
         for ($i = 1; $i <= 5; $i++) {
-            $this->dariIp('10.9.1.1')->postJson(self::API.'/auth/login', ['email' => "u{$i}@mail.test", 'password' => 'x'])->assertUnauthorized();
+            $this->dariIp('10.9.1.1')->postJson(self::API.'/auth/login', ['email' => 'u6@mail.test', 'password' => 'x'])->assertUnauthorized();
         }
 
         $this->dariIp('10.9.1.1')->postJson(self::API.'/auth/login', ['email' => 'u6@mail.test', 'password' => 'x'])

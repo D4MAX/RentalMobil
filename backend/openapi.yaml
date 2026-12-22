@@ -50,7 +50,7 @@ paths:
       tags:
         - Auth
       summary: Register user
-      description: "multipart/form-data, tiap field satu kolom (tidak ada field file). Akun dibuat belum terverifikasi; tautan verifikasi dikirim lewat email (10 menit). Tidak ada token. Email yang sudah dipakai dijawab 422. Akun belum terverifikasi baru bisa ditimpa pendaftaran ulang setelah 60 menit sejak dibuat dan sebelum 30 hari; di dalam 60 menit pertama pendaftaran ulang ditolak 422."
+      description: "multipart/form-data, tiap field satu kolom (tidak ada field file). Akun BELUM dibuat: data disimpan sebagai pendaftaran tertunda (kata sandi di-hash) dan tautan verifikasi dikirim lewat email (10 menit); akun dibuat saat tautan diverifikasi. data.id selalu null. Tidak ada token; login dengan email ini dijawab 401 KREDENSIAL_SALAH. Email akun terverifikasi atau admin dijawab 422. Pendaftaran tertunda dengan email sama yang didaftarkan kurang dari 60 menit lalu dijawab 422 (pemilik memakai kirim ulang); setelah 60 menit pendaftaran baru menggantikannya. Akun lama belum terverifikasi (alur sebelumnya) baru bisa ditimpa setelah 60 menit sejak dibuat dan sebelum 30 hari."
       security: []
       requestBody:
         required: true
@@ -60,21 +60,22 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
       responses:
         "201":
-          description: Akun dibuat
+          description: "Pendaftaran tertunda disimpan (akun belum dibuat). email_terkirim=false bila server gagal mengirim email verifikasi; message menjadi \"Pendaftaran tersimpan, tetapi email verifikasi belum terkirim. Coba kirim ulang\""
           content:
             application/json:
               schema:
                 type: object
               example:
                 data:
-                  id: 1
+                  id: null
                   nama: Budi Santoso
                   email: budi@email.com
+                  email_terkirim: true
                 message: Cek email Anda untuk verifikasi
         "422":
           $ref: "#/components/responses/Validation"
         "429":
-          description: Lebih dari 10 pendaftaran per jam dari satu IP
+          description: Lebih dari 30 pendaftaran per jam dari satu IP, atau lebih dari 5 per jam untuk satu email
           content:
             application/json:
               schema:
@@ -87,7 +88,7 @@ paths:
       tags:
         - Auth
       summary: Verifikasi email lewat tautan
-      description: Token sekali pakai, berlaku 10 menit.
+      description: Token sekali pakai, berlaku 10 menit. Berhasil membuat akun user terverifikasi dari pendaftaran tertunda lalu menghapus data tertundanya. Token akun lama belum terverifikasi (alur sebelumnya) tetap diterima.
       security: []
       requestBody:
         required: true
@@ -112,12 +113,17 @@ paths:
                 status: berhasil
                 message: Email berhasil diverifikasi
         "422":
-          description: "TOKEN_TIDAK_VALID (token salah atau sudah dipakai) atau TOKEN_KEDALUWARSA (lewat 10 menit)"
+          description: "TOKEN_SUDAH_DIPAKAI (tautan diklik lagi, akun sudah terverifikasi; arahkan ke Login), TOKEN_TIDAK_VALID (token salah atau sudah diganti kirim ulang), atau TOKEN_KEDALUWARSA (lewat 10 menit)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
+                tokenSudahDipakai:
+                  value:
+                    status: gagal
+                    message: Email sudah diverifikasi, silakan masuk
+                    code: TOKEN_SUDAH_DIPAKAI
                 tokenTidakValid:
                   value:
                     status: gagal
@@ -128,12 +134,22 @@ paths:
                     status: gagal
                     message: Tautan sudah kedaluwarsa, minta tautan baru
                     code: TOKEN_KEDALUWARSA
+        "409":
+          description: "Akun dengan email itu sudah ada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                status: gagal
+                message: Email sudah terdaftar, silakan masuk
+                code: EMAIL_SUDAH_TERDAFTAR
   /api/v1/auth/kirim-ulang-verifikasi:
     post:
       tags:
         - Auth
       summary: Kirim ulang tautan verifikasi
-      description: "Maksimal 3 kali per jam. Email tidak terdaftar dijawab 404, akun yang sudah terverifikasi dijawab 409 EMAIL_SUDAH_TERVERIFIKASI (tidak ada email yang dikirim; arahkan pengguna ke Login). Gagal kirim email (SMTP) tetap dijawab 200 dan hanya tercatat di log server."
+      description: "Maksimal 3 kali per jam per email dan 20 kali per jam per IP. Untuk pendaftaran tertunda: token baru, data tetap (tautan lama tidak berlaku). Email yang tidak ada di akun maupun pendaftaran tertunda dijawab 404, akun yang sudah terverifikasi dijawab 409 EMAIL_SUDAH_TERVERIFIKASI (tidak ada email yang dikirim; arahkan pengguna ke Login). Gagal kirim email (SMTP) dijawab 503 EMAIL_GAGAL_DIKIRIM: tautan lama tetap berlaku dan percobaan itu tidak memakan jatah."
       security: []
       requestBody:
         required: true
@@ -174,21 +190,33 @@ paths:
               example:
                 message: Email sudah terverifikasi, silakan login
                 code: EMAIL_SUDAH_TERVERIFIKASI
-        "429":
-          description: Lebih dari 3 kali per jam
+        "422":
+          $ref: "#/components/responses/Validation"
+        "503":
+          description: "Server gagal mengirim email"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                message: Terlalu banyak percobaan
-                code: TERLALU_BANYAK
+                status: gagal
+                message: Email verifikasi gagal dikirim, coba lagi nanti
+                code: EMAIL_GAGAL_DIKIRIM
+        "429":
+          description: Lebih dari 3 kali per jam untuk satu email, atau lebih dari 20 kali per jam dari satu IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Terlalu banyak percobaan, coba lagi nanti
+                code: TERLALU_BANYAK_PERCOBAAN
   /api/v1/auth/login:
     post:
       tags:
         - Auth
       summary: Login
-      description: "Satu endpoint untuk semua peran. Masa berlaku token: user dan admin sama-sama 120 menit (TOKEN_USER_MENIT dan TOKEN_ADMIN_MENIT di .env). Masa berlaku diperpanjang selama ada aktivitas (idle timeout, tanpa refresh token): permintaan terautentikasi yang BERHASIL memperpanjang token sampai masa berlaku penuh lagi, tetapi hanya bila sisa waktunya tinggal separuh atau kurang (hemat query). Permintaan yang gagal (4xx, 5xx) dan token yang sudah kedaluwarsa tidak memperpanjang. Token kedaluwarsa dijawab 401 BELUM_LOGIN seperti token tidak valid; login ulang. Batas percobaan: 5 per menit per IP dan 10 per jam per email (huruf besar dan kecil dianggap sama; percobaan berhasil maupun gagal sama-sama dihitung). Lewat salah satunya dijawab 429 TERLALU_BANYAK_PERCOBAAN dengan header Retry-After."
+      description: "Satu endpoint untuk semua peran. Masa berlaku token: user dan admin sama-sama 120 menit (TOKEN_USER_MENIT dan TOKEN_ADMIN_MENIT di .env). Masa berlaku diperpanjang selama ada aktivitas (idle timeout, tanpa refresh token): permintaan terautentikasi yang BERHASIL memperpanjang token sampai masa berlaku penuh lagi, tetapi hanya bila sisa waktunya tinggal separuh atau kurang (hemat query). Permintaan yang gagal (4xx, 5xx) dan token yang sudah kedaluwarsa tidak memperpanjang. Token kedaluwarsa dijawab 401 BELUM_LOGIN seperti token tidak valid; login ulang. Batas percobaan: 20 per menit per IP, 5 percobaan gagal (401) per menit per email dan IP, dan 10 percobaan gagal per jam per email (huruf besar dan kecil dianggap sama; login yang berhasil hanya dihitung ke batas per IP). Lewat salah satunya dijawab 429 TERLALU_BANYAK_PERCOBAAN dengan header Retry-After."
       security: []
       requestBody:
         required: true
@@ -224,7 +252,7 @@ paths:
                 message: Email atau kata sandi salah
                 code: KREDENSIAL_SALAH
         "403":
-          description: Email belum diverifikasi (EMAIL_BELUM_TERVERIFIKASI) atau akun nonaktif (AKUN_NONAKTIF)
+          description: Akun user lama belum diverifikasi (EMAIL_BELUM_TERVERIFIKASI) atau akun nonaktif (AKUN_NONAKTIF). Pendaftaran baru yang belum diverifikasi belum punya akun dan dijawab 401 KREDENSIAL_SALAH.
           content:
             application/json:
               schema:
@@ -233,13 +261,13 @@ paths:
                 message: Email belum diverifikasi
                 code: EMAIL_BELUM_TERVERIFIKASI
         "429":
-          description: Lebih dari 5 percobaan per menit dari satu IP, atau lebih dari 10 per jam untuk satu email
+          description: Lebih dari 20 percobaan per menit dari satu IP, 5 percobaan gagal per menit untuk satu email dari satu IP, atau 10 percobaan gagal per jam untuk satu email
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                message: Terlalu banyak percobaan
+                message: Terlalu banyak percobaan, coba lagi nanti
                 code: TERLALU_BANYAK_PERCOBAAN
   /api/v1/auth/logout:
     post:

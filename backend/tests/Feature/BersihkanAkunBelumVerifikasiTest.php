@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Akun;
 use App\Models\Pelanggan;
+use App\Models\PendaftaranTertunda;
 use App\Models\TokenAkun;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,7 +44,8 @@ class BersihkanAkunBelumVerifikasiTest extends TestCase
         $admin = Akun::create(['nama' => 'Adm', 'email' => 'adm@mail.test', 'password' => 'abc12345', 'role' => 'admin']);
         $admin->forceFill(['created_at' => now()->subDays(90)])->save(); // admin tanpa verifikasi email tidak boleh tersentuh
 
-        $this->artisan('akun:bersihkan-belum-verifikasi')->expectsOutput('Akun belum terverifikasi dihapus: 1')->assertSuccessful();
+        $this->artisan('akun:bersihkan-belum-verifikasi')->expectsOutput('Akun belum terverifikasi dihapus: 1')
+            ->expectsOutput('Pendaftaran tertunda dihapus: 0')->assertSuccessful();
 
         $this->assertNull(Akun::find($basi->id_akun));
         $this->assertSame(0, Pelanggan::where('id_akun', $basi->id_akun)->count(), 'Pelanggan ikut terhapus');
@@ -59,5 +61,18 @@ class BersihkanAkunBelumVerifikasiTest extends TestCase
         $this->artisan('akun:bersihkan-belum-verifikasi')->assertSuccessful();
 
         $this->assertSame(0, Akun::where('email', 'basi@mail.test')->count());
+    }
+
+    public function test_pendaftaran_tertunda_lebih_dari_30_hari_ikut_dibersihkan(): void
+    {
+        $data = ['nama' => 'X', 'no_hp' => '0812345678', 'provinsi' => 'Jawa Timur', 'kota' => 'Kota Malang', 'password' => 'abc12345',
+            'token_hash' => str_repeat('b', 64), 'kedaluwarsa_at' => now()];
+        $basi = PendaftaranTertunda::create($data + ['email' => 'basi@mail.test']);
+        $basi->forceFill(['created_at' => now()->subDays(31)])->save();
+        PendaftaranTertunda::create(['email' => 'baru@mail.test', 'token_hash' => str_repeat('c', 64)] + $data);
+
+        $this->artisan('akun:bersihkan-belum-verifikasi')->expectsOutput('Pendaftaran tertunda dihapus: 1')->assertSuccessful();
+
+        $this->assertSame(['baru@mail.test'], PendaftaranTertunda::pluck('email')->all());
     }
 }

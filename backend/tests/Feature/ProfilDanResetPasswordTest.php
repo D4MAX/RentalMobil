@@ -7,6 +7,7 @@ use App\Models\Pelanggan;
 use App\Models\TokenAkun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use App\Mail\TautanAksi;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -18,15 +19,16 @@ class ProfilDanResetPasswordTest extends TestCase
 
     private const API = '/api/v1';
 
-    /** @var list<string> isi email yang dikirim lewat Mail::raw selama tes */
-    private array $surel = [];
-
     protected function setUp(): void
     {
         parent::setUp();
-        Mail::shouldReceive('raw')->andReturnUsing(function ($isi) {
-            $this->surel[] = $isi;
-        });
+        Mail::fake();
+    }
+
+    /** @return list<string> bagian teks polos tiap email yang dikirim selama tes */
+    private function surel(): array
+    {
+        return Mail::sent(TautanAksi::class)->map(fn (TautanAksi $m) => $m->teks())->values()->all();
     }
 
     private function buatUser(array $ubah = []): Akun
@@ -63,7 +65,7 @@ class ProfilDanResetPasswordTest extends TestCase
     private function mintaToken(string $email = 'budi@mail.test'): string
     {
         $this->postJson(self::API.'/auth/lupa-password', ['email' => $email])->assertOk();
-        preg_match('/^([A-Za-z0-9]{64})$/m', (string) end($this->surel), $m);
+        preg_match('/^([A-Za-z0-9]{64})$/m', (string) last($this->surel()), $m);
 
         return $m[1];
     }
@@ -313,11 +315,11 @@ class ProfilDanResetPasswordTest extends TestCase
         $this->buatUser();
 
         $ada = $this->postJson(self::API.'/auth/lupa-password', ['email' => 'budi@mail.test'])->assertOk();
-        $this->assertCount(1, $this->surel);
+        $this->assertCount(1, $this->surel());
         $tidak = $this->postJson(self::API.'/auth/lupa-password', ['email' => 'hantu@mail.test'])->assertOk();
 
         $this->assertSame($ada->json(), $tidak->json());
-        $this->assertCount(1, $this->surel, 'Email tidak terdaftar tidak mengirim apa pun');
+        $this->assertCount(1, $this->surel(), 'Email tidak terdaftar tidak mengirim apa pun');
         $this->assertSame(1, TokenAkun::where('jenis', 'reset_password')->count());
     }
 
@@ -340,16 +342,54 @@ class ProfilDanResetPasswordTest extends TestCase
 
     public function test_email_reset_memuat_tautan_frontend_dari_config_masa_berlaku_dan_token_cadangan(): void
     {
-        config(['rental.frontend_url' => 'https://app.contoh.test']);
+        config(['rental.frontend_url' => 'https://app.contoh.test', 'rental.reset_menit' => 45, 'mail.from.name' => 'Rental Uji']);
         $this->buatUser(['email' => 'budi+uji@mail.test']);
         $token = $this->mintaToken('budi+uji@mail.test');
-        $isi = (string) end($this->surel);
+        $isi = (string) last($this->surel());
 
         $tautan = "https://app.contoh.test/reset-password?token={$token}&email=budi%2Buji%40mail.test";
         $this->assertStringContainsString($tautan, $isi);
-        $this->assertStringContainsString('60 menit', $isi);
+        $this->assertStringContainsString('Halo Budi,', $isi);
+        $this->assertStringContainsString('Tautan ini berlaku 45 menit', $isi);
         $this->assertGreaterThan(strpos($isi, $tautan), strrpos($isi, $token), 'Token mentah ada di bawah tautan');
         $this->assertSame(1, preg_match('/^'.$token.'$/m', $isi), 'Token mentah di barisnya sendiri');
+
+        // Bagian HTML: tautan yang sama sebagai tombol, baris cadangan berisi URL, token cadangan tetap ada
+        $html = Mail::sent(TautanAksi::class)->last()->render();
+        $this->assertStringContainsString('<a href="'.e($tautan).'" target="_blank"', $html);
+        $this->assertStringContainsString('>Atur Ulang Kata Sandi</a>', $html);
+        $this->assertStringContainsString('Halo Budi,', $html);
+        $this->assertStringContainsString('Tautan ini berlaku 45 menit', $html);
+        $this->assertStringContainsString('Jika Anda tidak merasa melakukan ini, abaikan email ini', $html);
+        $this->assertMatchesRegularExpression('~Jika tombol tidak berfungsi, salin tautan ini:.*>'.preg_quote(e($tautan), '~').'</a>~s', $html);
+        $this->assertStringContainsString('>'.$token.'</span>', $html);
+        Mail::assertSent(TautanAksi::class, fn (TautanAksi $m) => $m->hasTo('budi+uji@mail.test')
+            && $m->hasSubject('Atur ulang kata sandi akun Rental Uji'));
+    }
+
+    public function test_salam_email_tidak_memuat_nama_mirip_tautan_dan_html_di_escape(): void
+    {
+        $surat = fn (?string $nama) => new TautanAksi('Subjek', 'Tujuan', 'Label', 'https://app.contoh.test', 10, $nama);
+
+        foreach ([null, ' ', 'Menang hadiah https://jahat.test', 'klik jahat.test', 'a@jahat.test'] as $nama) {
+            $this->assertStringContainsString('Halo,', $surat($nama)->teks());
+            $this->assertStringContainsString('>Halo,<', $surat($nama)->render());
+        }
+        $this->assertStringContainsString("Halo Moh. Budi O'Neil,", $surat("Moh.\n Budi  O'Neil")->teks());
+        $this->assertStringContainsString('Halo &lt;b&gt;Budi,', $surat('<b>Budi')->render());
+    }
+
+    public function test_lupa_password_yang_gagal_terkirim_tetap_200_tanpa_tanda_dan_tautan_lama_tetap_berlaku(): void
+    {
+        $this->buatUser();
+        $lama = $this->mintaToken();
+        $hantu = $this->postJson(self::API.'/auth/lupa-password', ['email' => 'hantu@mail.test'])->assertOk()->json();
+
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP mati'));
+        $gagal = $this->postJson(self::API.'/auth/lupa-password', ['email' => 'budi@mail.test'])->assertOk()->json();
+
+        $this->assertSame($hantu, $gagal, 'Kegagalan kirim tidak membocorkan email terdaftar');
+        $this->reset($lama)->assertOk();
     }
 
     public function test_lupa_password_dibatasi_5_per_menit_per_ip(): void
@@ -375,7 +415,7 @@ class ProfilDanResetPasswordTest extends TestCase
     {
         $this->buatUser(['aktif' => false]);
         $this->postJson(self::API.'/auth/lupa-password', ['email' => 'budi@mail.test'])->assertOk();
-        $this->assertSame([], $this->surel);
+        $this->assertSame([], $this->surel());
         $this->postJson(self::API.'/auth/lupa-password', ['email' => 'bukan-email'])->assertStatus(422)->assertJsonValidationErrors('email');
     }
 

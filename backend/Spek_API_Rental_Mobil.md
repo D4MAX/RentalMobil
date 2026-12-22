@@ -58,7 +58,7 @@ Dokumen ini menggantikan `openapi.yaml` dan `mock-server.php` yang lama. Keduany
 ## 4. Autentikasi dan akun
 
 ### POST `/auth/register` (guest)
-Membuat akun user. Admin tidak dibuat lewat API (dibuat pengembang lewat database). Body `multipart/form-data` (form, bukan JSON); tidak ada field file atau berkas identitas, semua field berupa teks.
+Mendaftarkan user. Akun baru dibuat **setelah** email diverifikasi. Admin tidak dibuat lewat API (dibuat pengembang lewat database). Body `multipart/form-data` (form, bukan JSON); tidak ada field file atau berkas identitas, semua field berupa teks.
 
 | Field | Aturan |
 |---|---|
@@ -68,30 +68,30 @@ Membuat akun user. Admin tidak dibuat lewat API (dibuat pengembang lewat databas
 | `provinsi`, `kota` | wajib, dipilih dari daftar wilayah (daftar disimpan di tampilan, server menghitung kategorinya) |
 | `password` | wajib, minimal 8 karakter dan ada angka, ada `password_confirmation` |
 
-- **201:** `{"data": {"id": 1, "nama": "...", "email": "..."}, "message": "Cek email Anda untuk verifikasi"}`. Akun dibuat belum terverifikasi dan tautan verifikasi dikirim lewat email (berlaku 10 menit). Tidak ada token; user belum bisa login.
-- **422:** email sudah dipakai (`errors.email`). Pengecualian: akun lama belum terverifikasi, berumur kurang dari 30 hari, **dan sudah lebih dari 60 menit sejak dibuat** (`DAFTAR_ULANG_TUNGGU_MENIT`); datanya digantikan. Di dalam 60 menit pertama pendaftaran ulang ditolak, supaya orang lain tidak bisa memasang kata sandinya sendiri di akun yang baru dibuat (pemilik email lalu mengeklik tautan verifikasi yang tampak sah). Akun belum terverifikasi lebih dari 30 hari dihapus oleh `akun:bersihkan-belum-verifikasi`.
+- **201:** `{"data": {"id": null, "nama": "...", "email": "...", "email_terkirim": true}, "message": "Cek email Anda untuk verifikasi"}`. **Belum ada akun** (`id` selalu `null`): data form (kata sandi sudah di-hash) disimpan sebagai pendaftaran tertunda bersama hash token verifikasi, lalu tautan verifikasi dikirim lewat email (berlaku 10 menit). Gagal kirim email tidak menggagalkan pendaftaran: jawaban tetap 201 dengan `data.email_terkirim: false` dan `message` "Pendaftaran tersimpan, tetapi email verifikasi belum terkirim. Coba kirim ulang" (tampilan menawarkan Kirim ulang). `true` berarti diterima server email, belum tentu sampai di kotak masuk. Tidak ada token; user belum bisa login (login dengan email ini dijawab 401 `KREDENSIAL_SALAH`, sama seperti email tak terdaftar).
+- **422:** email sudah dipakai (`errors.email`): akun terverifikasi atau admin dengan email itu, atau pendaftaran tertunda dengan email itu yang **didaftarkan kurang dari 60 menit lalu** (`DAFTAR_ULANG_TUNGGU_MENIT`). Jendela ini mencegah orang lain menimpa data dan kata sandi pendaftar pertama sebelum pemilik email mengeklik tautannya; di dalam jendela pemilik memakai kirim ulang verifikasi (kirim ulang tidak menggeser jendela). Lewat 60 menit, pendaftaran baru menggantikan data tertunda lama dan tautan lamanya tidak berlaku. Akun lama belum terverifikasi dari alur sebelumnya (dibuat sebelum verifikasi) tetap diperlakukan seperti dulu: digantikan bila berumur lebih dari 60 menit dan kurang dari 30 hari, ditolak 422 bila di luar itu. Pendaftaran tertunda dan akun lama belum terverifikasi yang lebih dari 30 hari dihapus oleh `akun:bersihkan-belum-verifikasi`.
 
 ### POST `/auth/verifikasi-email` (guest)
-Body: `token`. **200** email terverifikasi (tampilan mengarahkan ke Login). **422** `TOKEN_TIDAK_VALID`: token salah atau sudah dipakai. **422** `TOKEN_KEDALUWARSA`: lewat 10 menit.
+Body: `token`. **200** email terverifikasi: akun user terverifikasi dibuat dari data pendaftaran tertunda dan data tertundanya dihapus (tampilan mengarahkan ke Login). Token akun lama belum terverifikasi (alur sebelumnya) tetap diterima. **422** `TOKEN_SUDAH_DIPAKAI` ("Email sudah diverifikasi, silakan masuk"): tautan diklik lagi setelah akunnya terverifikasi (klik dua kali, tab kedua); arahkan ke Login. **422** `TOKEN_TIDAK_VALID`: token salah atau sudah diganti oleh kirim ulang. **422** `TOKEN_KEDALUWARSA`: lewat 10 menit (akun tidak dibuat; data tertunda tetap ada untuk kirim ulang). **409** `EMAIL_SUDAH_TERDAFTAR`: akun dengan email itu sudah ada; arahkan ke Login.
 
 ### POST `/auth/kirim-ulang-verifikasi` (guest)
-Body: `email`. **200** tautan baru dikirim (tautan lama tidak berlaku); gagal kirim email tidak menjadi galat. **429** lebih dari 3 kali per jam. **404** `EMAIL_TIDAK_TERDAFTAR`. **409** `EMAIL_SUDAH_TERVERIFIKASI` bila akun sudah terverifikasi (tidak ada email yang dikirim; arahkan ke Login).
+Body: `email`. **200** tautan baru dikirim (tautan lama tidak berlaku) untuk pendaftaran tertunda (data tetap, hanya token dan masa berlakunya yang baru) atau akun lama belum terverifikasi. **503** `EMAIL_GAGAL_DIKIRIM`: server gagal mengirim email; tautan lama tetap berlaku dan percobaan ini tidak memakan jatah. **422** `VALIDASI_GAGAL`: `email` kosong atau formatnya salah. **429** lebih dari 3 kali per jam per email atau 20 kali per jam per IP. **404** `EMAIL_TIDAK_TERDAFTAR`. **409** `EMAIL_SUDAH_TERVERIFIKASI` bila akun sudah terverifikasi (tidak ada email yang dikirim; arahkan ke Login).
 
 ### POST `/auth/login`
 Body: `email`, `password`.
 - **200:** `{"data": {"token": "...", "user": {"id", "nama", "role", "foto"}}}` (`foto`: URL foto profil, `null` bila belum ada; dipakai avatar navbar). Satu endpoint login untuk semua peran; peran menentukan tujuan di tampilan. Masa berlaku token: **120 menit untuk user dan admin** (config `token_user_menit` dan `token_admin_menit`, diatur lewat `TOKEN_USER_MENIT` dan `TOKEN_ADMIN_MENIT` di `.env`), berlaku sebagai **idle timeout** tanpa refresh token: setiap permintaan terautentikasi yang **berhasil** (status di bawah 400) memperpanjang token sampai masa berlaku penuh lagi, tetapi hanya bila sisa waktunya tinggal separuh atau kurang (paling banyak satu UPDATE per setengah masa berlaku). Permintaan gagal (4xx, 5xx) dan token yang sudah kedaluwarsa tidak memperpanjang. Token kedaluwarsa dijawab **401** `BELUM_LOGIN` (`{"status": "gagal", "message": "Belum login", "code": "BELUM_LOGIN"}`, sama seperti token tidak valid): tampilan mengarahkan ke Login.
 - **401** `KREDENSIAL_SALAH`: email atau kata sandi salah.
 - **403** `AKUN_NONAKTIF`: akun admin nonaktif (`akun.aktif = false`).
-- **403** `EMAIL_BELUM_TERVERIFIKASI`: akun user belum memverifikasi email (tampilan menawarkan Kirim ulang).
-- **429:** lebih dari 5 percobaan per menit.
+- **403** `EMAIL_BELUM_TERVERIFIKASI`: hanya akun user lama (dibuat sebelum alur pendaftaran tertunda) yang belum memverifikasi email (tampilan menawarkan Kirim ulang). Pendaftaran baru yang belum diverifikasi belum punya akun, jadi dijawab 401 `KREDENSIAL_SALAH`.
+- **429:** lebih dari 20 percobaan per menit per IP, 5 percobaan **gagal** (401) per menit per email dan IP, atau 10 percobaan **gagal** per jam per email (login yang berhasil hanya dihitung ke batas per IP).
 
 ### POST `/auth/logout`
 Mencabut token saat ini. **200** `{"status": "berhasil", "message": "Logout berhasil"}` (sebelumnya 204).
 
 ### POST `/auth/lupa-password`
 Body: `email`. Selalu **200** dengan pesan yang sama (`"Jika email terdaftar, instruksi reset kata sandi telah dikirim"`), email terdaftar atau tidak (anti enumerasi); akun nonaktif juga tidak dikirimi apa pun.
-- Bila email terdaftar dan aktif: dikirim email berisi tautan `FRONTEND_URL/reset-password?token=<token>&email=<email-urlencoded>` (nilai `FRONTEND_URL` dari konfigurasi) dan, di bawahnya, token mentah 64 karakter di barisnya sendiri sebagai cadangan. Token berlaku **60 menit**, sekali pakai, disimpan sebagai hash SHA-256 di `token_akun` (`jenis = reset_password`). Permintaan baru membatalkan token lama akun itu.
-- **422** bila `email` kosong atau formatnya salah. **429** lebih dari 5 permintaan per menit per IP.
+- Bila email terdaftar dan aktif: dikirim email berisi tautan `FRONTEND_URL/reset-password?token=<token>&email=<email-urlencoded>` (nilai `FRONTEND_URL` dari konfigurasi) dan, di bawahnya, token mentah 64 karakter di barisnya sendiri sebagai cadangan. Token berlaku **60 menit**, sekali pakai, disimpan sebagai hash SHA-256 di `token_akun` (`jenis = reset_password`). Permintaan baru membatalkan token lama akun itu setelah emailnya terkirim; bila gagal terkirim, token lama tetap berlaku dan jawaban tetap 200 yang sama (kegagalan hanya dicatat di log server).
+- **422** bila `email` kosong atau formatnya salah. **429** lebih dari 5 permintaan per menit per IP atau 3 per jam per email.
 
 ### POST `/auth/reset-password`
 Body: `email`, `token`, `password`, `konfirmasi` (nama lama `password_confirmation` tetap diterima). Kata sandi baru minimal 8 karakter dan ada angka (aturan sama dengan register).
@@ -554,7 +554,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 - **Transaksi dan kunci:** `POST /pemesanan` dan `POST /admin/pemesanan/{id}/serah-terima` memakai transaksi database dengan `lockForUpdate()` pada unit atau tipe, agar dua pemesan tidak mengambil unit terakhir yang sama. Serah terima memeriksa ulang ketersediaan.
 - **Log aktivitas:** setiap aksi admin menulis ke `log_aktivitas` (`id_akun`, `aksi`, `objek`, `id_objek`, `waktu`). Aksi sistem (webhook, scheduler) memakai pelaku "Sistem".
 - **Pembatasan data per peran:** gunakan API Resource terpisah untuk user dan admin. Resource user tidak memuat `catatan_admin`, `log_aktivitas`, `no_identitas`, atau detail internal kendaraan. Filter kepemilikan: `where id_pelanggan = user saat ini`.
-- **Pembatasan laju:** login 5 per menit per IP dan 10 per jam per email; lupa kata sandi 5 per menit per IP dan 3 per jam per email; reset kata sandi 5 per menit per IP; registrasi 10 per jam per IP; kirim ulang verifikasi 3 per jam per email dan IP. Lewat batas dijawab 429 `TERLALU_BANYAK_PERCOBAAN`.
+- **Pembatasan laju:** login 20 per menit per IP, 5 gagal per menit per email dan IP, dan 10 gagal per jam per email; lupa kata sandi 5 per menit per IP dan 3 per jam per email; reset kata sandi 5 per menit per IP; registrasi 30 per jam per IP dan 5 per jam per email; kirim ulang verifikasi 3 per jam per email dan 20 per jam per IP (kegagalan server mengirim tidak dihitung). Lewat batas dijawab 429 `TERLALU_BANYAK_PERCOBAAN`.
 - **Berkas:** foto disimpan di penyimpanan privat untuk kondisi unit, dan publik untuk foto tipe.
 - **Midtrans:** gunakan sandbox saat pengembangan. Aplikasi harus bisa menerima webhook (server publik atau tunnel) saat demo.
 - **Status pembayaran dan refund:** refund QRIS dipicu lewat Midtrans saat admin menyetujui pembatalan. Refund virtual account ditandai `dikembalikan` oleh admin lewat `/refund-selesai` setelah ditransfer di luar sistem.
@@ -583,14 +583,17 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | Kode | Status | Arti |
 |---|---|---|
 | `KREDENSIAL_SALAH` | 401 | email atau kata sandi salah |
-| `EMAIL_BELUM_TERVERIFIKASI` | 403 | akun user belum memverifikasi email |
-| `TOKEN_TIDAK_VALID` | 422 | token verifikasi email atau reset kata sandi salah, email tidak cocok, atau sudah dipakai |
+| `EMAIL_BELUM_TERVERIFIKASI` | 403 | akun user lama (alur sebelum pendaftaran tertunda) belum memverifikasi email |
+| `TOKEN_TIDAK_VALID` | 422 | token verifikasi email atau reset kata sandi salah, email tidak cocok, sudah diganti, atau (reset) sudah dipakai |
+| `TOKEN_SUDAH_DIPAKAI` | 422 | tautan verifikasi email sudah dipakai dan akunnya sudah terverifikasi |
 | `TOKEN_KEDALUWARSA` | 422 | token verifikasi email (10 menit) atau reset kata sandi (60 menit) lewat masa berlaku |
 | `TOTAL_MELEBIHI_BATAS` | 422 | total biaya pesanan, bayar ulang, perpanjangan, atau tagihan tambahan pengembalian melebihi `RENTAL_MAKS_TOTAL_BIAYA` (bawaan 300.000.000); ditolak sebelum Midtrans dan sebelum disimpan |
 | `DURASI_MELEBIHI_BATAS` | 422 | durasi pesanan melebihi `maks_durasi` (30 hari) |
 | `AKUN_NONAKTIF` | 403 | akun admin nonaktif |
-| `EMAIL_TIDAK_TERDAFTAR` | 404 | email kirim ulang verifikasi tidak ada |
+| `EMAIL_TIDAK_TERDAFTAR` | 404 | email kirim ulang verifikasi tidak ada di akun maupun pendaftaran tertunda |
 | `EMAIL_SUDAH_TERVERIFIKASI` | 409 | kirim ulang verifikasi untuk akun yang sudah terverifikasi |
+| `EMAIL_SUDAH_TERDAFTAR` | 409 | verifikasi email saat akun dengan email itu sudah ada |
+| `EMAIL_GAGAL_DIKIRIM` | 503 | kirim ulang verifikasi: server gagal mengirim email; tidak memakan jatah |
 | `TAGIHAN_BELUM_LUNAS` | 409 | user masih punya tagihan tambahan belum lunas (pesanan baru, atau review pesanan itu) |
 | `PESANAN_MENUNGGU_ADA` | 409 | sudah ada satu pesanan menunggu pembayaran |
 | `UNIT_TIDAK_TERSEDIA` | 409 | tidak ada unit tipe itu pada tanggal tersebut |

@@ -37,6 +37,7 @@ class PembayaranUlangTest extends TestCase
         $this->assertSame($ids[1], $r2);
         $this->assertSame(['menunggu', 'menunggu'], Pembayaran::pluck('status')->all());
         $this->assertSame(20, app(PembayaranGateway::class)->transaksiDibuat[0]['kedaluwarsaMenit']);
+        $this->assertSame(config('rental.frontend_url')."/user/pesanan/{$p->id_pemesanan}/bayar", app(PembayaranGateway::class)->transaksiDibuat[0]['urlSelesai']);
 
         // Tombol ditekan lagi: percobaan ketiga
         $this->bayar($p->id_pemesanan, $token)->assertOk()->assertJsonPath('data.snap_token', 'snap-palsu-'.app(PembayaranGateway::class)->transaksiDibuat[1]['orderId']);

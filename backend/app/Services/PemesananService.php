@@ -492,9 +492,12 @@ class PemesananService
     {
         $this->periksaBatasBiaya((int) $bayar->jumlah);
 
+        // Sewa kembali ke halaman bayar (meneruskan query Midtrans ke detail); perpanjangan dibayar dari halaman detail
+        $url = config('rental.frontend_url').'/user/pesanan/'.$bayar->id_pemesanan.($bayar->jenis === 'sewa' ? '/bayar' : '');
+
         return $this->gateway->buatTransaksi($bayar->order_id_midtrans, (int) $bayar->jumlah, [
             'nama' => $pelanggan->nama, 'email' => $akun->email, 'no_hp' => $pelanggan->no_hp,
-        ], $menit);
+        ], $menit, $url);
     }
 
     /** Total di atas batas wajar ditolak 422 sebelum pesanan disimpan dan sebelum Midtrans dipanggil (bukan 502). Dipakai juga oleh pengembalian. */

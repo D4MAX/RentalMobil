@@ -57,6 +57,10 @@ return [
         'local' => ['jaminan', 'serah-terima', 'pengembalian'],
     ],
 
+    // php artisan pelanggan:hapus {email}: khusus pengujian, menghapus satu akun pelanggan beserta datanya. Bawaan false (ditolak);
+    // set RENTAL_IZINKAN_HAPUS_PELANGGAN=true hanya selama pengujian, termasuk di server (APP_ENV=production).
+    'izinkan_hapus_pelanggan' => filter_var(env('RENTAL_IZINKAN_HAPUS_PELANGGAN', false), FILTER_VALIDATE_BOOLEAN),
+
     // Tempat sampah tipe dan unit: lama (hari) sebelum dibuang permanen oleh `php artisan sampah:bersihkan` (terjadwal harian)
     'hari_sampah' => (int) env('HARI_SAMPAH', 30),
 

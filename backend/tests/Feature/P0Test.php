@@ -6,8 +6,11 @@ use App\Models\Akun;
 use App\Models\Kendaraan;
 use App\Models\Pemesanan;
 use App\Models\Pelanggan;
+use App\Models\PendaftaranTertunda;
+use App\Models\TokenAkun;
 use App\Models\TipeKendaraan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Mail\TautanAksi;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -36,14 +39,11 @@ class P0Test extends TestCase
 
     private function daftarDanAmbilToken(array $ubah = []): string
     {
-        $token = null;
-        Mail::shouldReceive('raw')->once()->andReturnUsing(function ($isi) use (&$token) {
-            preg_match('/token=(\w+)/', $isi, $m);
-            $token = $m[1];
-        });
+        Mail::fake();
         $this->register($this->dataDaftar($ubah))->assertCreated();
+        preg_match('/token=(\w+)/', Mail::sent(TautanAksi::class)->sole()->url, $m);
 
-        return $token;
+        return $m[1];
     }
 
     public function test_daftar_verifikasi_login_berhasil(): void
@@ -59,17 +59,76 @@ class P0Test extends TestCase
             ->assertOk()->assertJsonPath('data.kota', 'Kota Malang');
     }
 
-    public function test_register_tidak_mengembalikan_token(): void
+    public function test_register_tidak_membuat_akun_sebelum_verifikasi_dan_tidak_mengembalikan_token(): void
     {
-        $this->daftarDanAmbilToken();
+        Mail::fake();
+        $this->register($this->dataDaftar())->assertCreated()
+            ->assertExactJson(['status' => 'berhasil', 'message' => 'Cek email Anda untuk verifikasi',
+                'data' => ['id' => null, 'nama' => 'Budi', 'email' => 'budi@mail.test', 'email_terkirim' => true]]);
+
+        $this->assertSame(0, Akun::count());
+        $this->assertSame(0, Pelanggan::count());
+        $tunda = PendaftaranTertunda::sole();
+        $this->assertSame(['budi@mail.test', 'Budi', '081234567890', 'Jawa Timur', 'Kota Malang'],
+            [$tunda->email, $tunda->nama, $tunda->no_hp, $tunda->provinsi, $tunda->kota]);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('rahasia123', $tunda->password), 'Kata sandi disimpan sebagai hash');
+        preg_match('/token=(\w+)/', Mail::sent(TautanAksi::class)->sole()->url, $m);
+        $this->assertSame(hash('sha256', $m[1]), $tunda->token_hash, 'Token disimpan sebagai hash, bukan teks asli');
     }
 
-    public function test_login_sebelum_verifikasi_ditolak(): void
+    public function test_verifikasi_membuat_akun_terverifikasi_dari_data_tertunda_lalu_menghapusnya(): void
+    {
+        $token = $this->daftarDanAmbilToken();
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $token])->assertOk()
+            ->assertExactJson(['status' => 'berhasil', 'message' => 'Email berhasil diverifikasi']);
+
+        $akun = Akun::with('pelanggan')->sole();
+        $this->assertSame(['budi@mail.test', 'user', 'Budi', '081234567890', 'Jawa Timur', 'Kota Malang'],
+            [$akun->email, $akun->role, $akun->pelanggan->nama, $akun->pelanggan->no_hp, $akun->pelanggan->provinsi, $akun->pelanggan->kota]);
+        $this->assertNotNull($akun->email_terverifikasi_at);
+        $this->assertSame(0, PendaftaranTertunda::count());
+        // Klik kedua (atau tab kedua): sudah diverifikasi, bukan "tidak valid"
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $token])->assertStatus(422)
+            ->assertJsonPath('code', 'TOKEN_SUDAH_DIPAKAI')->assertJsonPath('message', 'Email sudah diverifikasi, silakan masuk');
+        $this->assertSame(1, Akun::count());
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => 'salah'])->assertStatus(422)->assertJsonPath('code', 'TOKEN_TIDAK_VALID');
+    }
+
+    public function test_verifikasi_dijawab_409_bila_akun_dengan_email_itu_sudah_ada(): void
+    {
+        $token = $this->daftarDanAmbilToken();
+        Akun::create(['email' => 'budi@mail.test', 'password' => 'x12345678', 'role' => 'user', 'email_terverifikasi_at' => now()]);
+
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $token])
+            ->assertStatus(409)->assertJsonPath('code', 'EMAIL_SUDAH_TERDAFTAR');
+        $this->assertSame(1, Akun::count());
+        $this->assertSame(0, Pelanggan::count());
+    }
+
+    public function test_login_email_yang_masih_tertunda_dijawab_kredensial_salah_biasa(): void
     {
         $this->daftarDanAmbilToken();
 
-        $this->postJson(self::API.'/auth/login', ['email' => 'budi@mail.test', 'password' => 'rahasia123'])
+        // Sama persis dengan email yang tidak terdaftar: keberadaan data tertunda tidak bocor
+        $tertunda = $this->postJson(self::API.'/auth/login', ['email' => 'budi@mail.test', 'password' => 'rahasia123'])->assertUnauthorized();
+        $hantu = $this->postJson(self::API.'/auth/login', ['email' => 'hantu@mail.test', 'password' => 'rahasia123'])->assertUnauthorized();
+        $this->assertSame($hantu->json(), $tertunda->json());
+        $this->assertSame('KREDENSIAL_SALAH', $tertunda->json('code'));
+    }
+
+    public function test_akun_lama_belum_terverifikasi_tetap_seperti_sebelumnya(): void
+    {
+        // Akun dari alur lama (dibuat sebelum verifikasi): login 403, tautan token_akun-nya tetap bisa dipakai
+        $akun = Akun::create(['email' => 'lama@mail.test', 'password' => 'rahasia123', 'role' => 'user']);
+        Pelanggan::create(['id_akun' => $akun->id_akun, 'nama' => 'Lama', 'no_hp' => '0812345678', 'provinsi' => 'Jawa Timur', 'kota' => 'Kota Malang']);
+        TokenAkun::create(['id_akun' => $akun->id_akun, 'jenis' => 'verifikasi_email', 'token_hash' => hash('sha256', 'tokenlama'), 'kedaluwarsa_at' => now()->addMinutes(5)]);
+
+        $this->postJson(self::API.'/auth/login', ['email' => 'lama@mail.test', 'password' => 'rahasia123'])
             ->assertForbidden()->assertJsonPath('code', 'EMAIL_BELUM_TERVERIFIKASI');
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => 'tokenlama'])->assertOk();
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => 'tokenlama'])->assertStatus(422)->assertJsonPath('code', 'TOKEN_SUDAH_DIPAKAI');
+        $this->postJson(self::API.'/auth/login', ['email' => 'lama@mail.test', 'password' => 'rahasia123'])->assertOk();
+        $this->assertSame(0, PendaftaranTertunda::count());
     }
 
     public function test_token_verifikasi_kedaluwarsa_atau_dipakai_ditolak(): void
@@ -95,16 +154,29 @@ class P0Test extends TestCase
 
     public function test_masa_berlaku_verifikasi_diatur_lewat_config_dan_email_memuat_angkanya(): void
     {
-        config(['rental.verifikasi_menit' => 5]);
-        $teks = $token = null;
-        Mail::shouldReceive('raw')->once()->andReturnUsing(function ($isi) use (&$teks, &$token) {
-            $teks = $isi;
-            preg_match('/token=(\w+)/', $isi, $m);
-            $token = $m[1];
-        });
-        $this->register($this->dataDaftar())->assertCreated();
+        config(['rental.verifikasi_menit' => 5, 'mail.from.name' => 'Rental Uji']);
+        Mail::fake();
+        $this->register(['nama' => 'Budi'] + $this->dataDaftar())->assertCreated();
+        $surat = Mail::sent(TautanAksi::class)->sole();
+        preg_match('/token=(\w+)/', $surat->url, $m);
+        $token = $m[1];
 
-        $this->assertStringContainsString('berlaku 5 menit', $teks);
+        foreach ([$surat->teks(), $surat->render()] as $isi) {
+            $this->assertStringContainsString('Halo Budi,', $isi);
+            $this->assertStringContainsString('Tautan ini berlaku 5 menit', $isi);
+            $this->assertStringContainsString('Jika Anda tidak merasa melakukan ini, abaikan email ini', $isi);
+            $this->assertStringContainsString('Rental Uji', $isi);
+            $this->assertStringNotContainsString('token reset', $isi);
+        }
+
+        // Tombol dan bagian teks polos memuat tautan yang sama
+        $tautan = config('rental.frontend_url').'/verifikasi-email?token='.$token;
+        $this->assertSame($tautan, $surat->url);
+        $this->assertStringContainsString('<a href="'.e($tautan).'" target="_blank"', $surat->render());
+        $this->assertStringContainsString('>Verifikasi Email</a>', $surat->render());
+        $this->assertMatchesRegularExpression('~Jika tombol tidak berfungsi, salin tautan ini:.*>'.preg_quote(e($tautan), '~').'</a>~s', $surat->render());
+        $this->assertStringContainsString($tautan, $surat->teks());
+        $this->assertTrue($surat->hasTo('budi@mail.test') && $surat->hasSubject('Verifikasi email akun Rental Uji'));
         $this->travel(6)->minutes();
         $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $token])
             ->assertStatus(422)->assertJsonPath('code', 'TOKEN_KEDALUWARSA');
@@ -117,7 +189,7 @@ class P0Test extends TestCase
         $this->register($this->dataDaftar(['no_hp' => '123']))->assertStatus(422)->assertJsonValidationErrors('no_hp');
         Mail::fake();
         $this->register($this->dataDaftar())->assertCreated()->assertJsonPath('data.email', 'budi@mail.test');
-        $this->assertSame('081234567890', Pelanggan::first()->no_hp);
+        $this->assertSame('081234567890', PendaftaranTertunda::first()->no_hp);
     }
 
     public function test_password_tanpa_angka_ditolak_dan_email_ganda_ditolak(): void
@@ -137,10 +209,17 @@ class P0Test extends TestCase
         $this->register($this->dataDaftar())->assertCreated();
 
         $this->travel(config('rental.daftar_ulang_tunggu_menit') + 1)->minutes();
-        $this->register($this->dataDaftar(['nama' => 'Budi Baru']))->assertCreated();
+        $this->register($this->dataDaftar(['nama' => 'Budi Baru', 'password' => 'baru12345', 'password_confirmation' => 'baru12345']))->assertCreated();
 
-        $this->assertSame(1, Akun::count());
-        $this->assertSame('Budi Baru', Pelanggan::first()->nama);
+        $this->assertSame(0, Akun::count());
+        $tunda = PendaftaranTertunda::sole();
+        $this->assertSame('Budi Baru', $tunda->nama);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('baru12345', $tunda->password));
+        // Tautan pendaftaran pertama tidak berlaku lagi, tautan baru membuat akun dengan data baru
+        [$lama, $baru] = Mail::sent(TautanAksi::class)->map(fn ($m) => \Illuminate\Support\Str::after($m->url, 'token='))->values()->all();
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $lama])->assertStatus(422)->assertJsonPath('code', 'TOKEN_TIDAK_VALID');
+        $this->postJson(self::API.'/auth/verifikasi-email', ['token' => $baru])->assertOk();
+        $this->assertSame('Budi Baru', Pelanggan::sole()->nama);
     }
 
     public function test_daftar_ulang_di_dalam_jendela_ditolak_agar_akun_baru_tidak_bisa_ditimpa_orang_lain(): void
@@ -153,15 +232,16 @@ class P0Test extends TestCase
         $this->register($this->dataDaftar(['nama' => 'Penyerang', 'password' => 'serang12345', 'password_confirmation' => 'serang12345']))
             ->assertStatus(422)->assertJsonValidationErrors('email');
 
-        $this->assertSame('Budi Asli', Pelanggan::first()->nama, 'Data pendaftar pertama tidak boleh tertimpa');
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('asli12345', Akun::first()->password));
+        $this->assertSame('Budi Asli', PendaftaranTertunda::sole()->nama, 'Data pendaftar pertama tidak boleh tertimpa');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('asli12345', PendaftaranTertunda::sole()->password));
+        Mail::assertSent(TautanAksi::class, 1);
     }
 
-    public function test_akun_belum_terverifikasi_lebih_dari_30_hari_tidak_bisa_ditimpa_oleh_pendaftaran(): void
+    public function test_akun_lama_belum_terverifikasi_lebih_dari_30_hari_tidak_bisa_ditimpa_oleh_pendaftaran(): void
     {
-        // Pembersihan harian yang menghapusnya (akun:bersihkan-belum-verifikasi); register sendiri tidak menimpa yang sudah tua
+        // Akun dari alur lama. Pembersihan harian yang menghapusnya (akun:bersihkan-belum-verifikasi); register tidak menimpa yang sudah tua
         Mail::fake();
-        $this->register($this->dataDaftar())->assertCreated();
+        Akun::create(['email' => 'budi@mail.test', 'password' => 'lama12345', 'role' => 'user']);
         $this->travel(31)->days();
 
         $this->register($this->dataDaftar(['nama' => 'Baru']))->assertStatus(422)->assertJsonValidationErrors('email');

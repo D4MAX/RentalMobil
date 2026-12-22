@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LupaPasswordRequest;
 use App\Http\Requests\Api\RegisterRequest;
@@ -10,6 +11,7 @@ use App\Http\Resources\AkunResource;
 use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -17,11 +19,13 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $akun = $this->auth->register($request->validated());
+        [$tertunda, $terkirim] = $this->auth->register($request->validated());
 
+        // id null: akun baru dibuat setelah email diverifikasi
         return response()->json([
-            'data' => ['id' => $akun->id_akun, 'nama' => $request->nama, 'email' => $akun->email],
-            'message' => 'Cek email Anda untuk verifikasi',
+            'data' => ['id' => null, 'nama' => $tertunda->nama, 'email' => $tertunda->email, 'email_terkirim' => $terkirim],
+            'message' => $terkirim ? 'Cek email Anda untuk verifikasi'
+                : 'Pendaftaran tersimpan, tetapi email verifikasi belum terkirim. Coba kirim ulang',
         ], 201);
     }
 
@@ -36,7 +40,17 @@ class AuthController extends Controller
     public function kirimUlangVerifikasi(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'email']]);
-        $this->auth->kirimUlangVerifikasi($data['email']);
+        try {
+            $this->auth->kirimUlangVerifikasi($data['email']);
+        } catch (ApiException $e) {
+            if ($e->status === 503) {
+                // Kegagalan server tidak memakan jatah; md5(nama.kunci) = kunci yang dipakai middleware throttle
+                foreach (RateLimiter::limiter('kirim-ulang')($request) as $batas) {
+                    RateLimiter::decrement(md5('kirim-ulang'.$batas->key), $batas->decaySeconds);
+                }
+            }
+            throw $e;
+        }
 
         return response()->json(['message' => 'Tautan verifikasi dikirim']);
     }

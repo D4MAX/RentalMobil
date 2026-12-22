@@ -23,12 +23,12 @@ class PembayaranGatewayPalsu implements PembayaranGateway
     /** order_id => jawaban status untuk tes; tanpa isian = belum ada transaksi */
     public array $statusTransaksi = [];
 
-    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit): TransaksiPembayaran
+    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit, string $urlSelesai): TransaksiPembayaran
     {
         if ($this->gagalBuat) {
             throw new RuntimeException('Gateway palsu: gagal membuat transaksi');
         }
-        $this->transaksiDibuat[] = compact('orderId', 'jumlah', 'kedaluwarsaMenit');
+        $this->transaksiDibuat[] = compact('orderId', 'jumlah', 'kedaluwarsaMenit', 'urlSelesai');
 
         return new TransaksiPembayaran($orderId, 'snap-palsu-'.$orderId);
     }

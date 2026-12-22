@@ -309,6 +309,14 @@ class PemesananTest extends TestCase
         $this->assertSame(60, app(PembayaranGateway::class)->transaksiDibuat[0]['kedaluwarsaMenit']);
     }
 
+    public function test_pesanan_baru_kembali_dari_midtrans_ke_halaman_bayar(): void
+    {
+        config(['rental.frontend_url' => 'https://gama.test']);
+        $id = $this->pesan($this->kunci($this->tipe()))->assertCreated()->json('data.id');
+
+        $this->assertSame("https://gama.test/user/pesanan/{$id}/bayar", app(PembayaranGateway::class)->transaksiDibuat[0]['urlSelesai']);
+    }
+
     public function test_testing_memakai_gateway_palsu(): void
     {
         $this->assertInstanceOf(PembayaranGatewayPalsu::class, app(PembayaranGateway::class));

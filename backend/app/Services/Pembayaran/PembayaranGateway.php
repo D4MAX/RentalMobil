@@ -8,10 +8,11 @@ interface PembayaranGateway
     /**
      * @param  array{nama: string, email: string, no_hp: ?string}  $pembeli
      * @param  int  $kedaluwarsaMenit  masa berlaku token; harus berakhir sekitar batas_pembayaran pesanan
+     * @param  string  $urlSelesai  halaman FE tujuan pengalihan setelah bayar (callbacks.finish; Midtrans menambah order_id, status_code, transaction_status)
      *
      * @throws \Throwable bila tagihan gagal diterbitkan
      */
-    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit): TransaksiPembayaran;
+    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit, string $urlSelesai): TransaksiPembayaran;
 
     /**
      * Refund penuh pembayaran yang sudah lunas. Hanya channel di Pembayaran::CHANNEL_REFUND_MIDTRANS.

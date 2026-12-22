@@ -23,7 +23,7 @@ use RuntimeException;
  */
 class MidtransGateway implements PembayaranGateway
 {
-    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit): TransaksiPembayaran
+    public function buatTransaksi(string $orderId, int $jumlah, array $pembeli, int $kedaluwarsaMenit, string $urlSelesai): TransaksiPembayaran
     {
         $respons = $this->http()
             ->post(config('midtrans.snap_url'), [
@@ -34,6 +34,8 @@ class MidtransGateway implements PembayaranGateway
                     'phone' => $pembeli['no_hp'],
                 ],
                 'expiry' => ['unit' => 'minutes', 'duration' => max(1, $kedaluwarsaMenit)],
+                // Menggantikan Finish Redirect URL dashboard (bawaan example.com) untuk metode redirect seperti DANA
+                'callbacks' => ['finish' => $urlSelesai],
             ])
             ->throw();
 

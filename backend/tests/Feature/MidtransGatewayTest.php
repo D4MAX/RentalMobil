@@ -20,7 +20,7 @@ class MidtransGatewayTest extends TestCase
         config(['midtrans.server_key' => 'SB-Mid-server-contoh', 'midtrans.is_production' => false]);
         Http::fake(['app.sandbox.midtrans.com/*' => Http::response(['token' => 'tok-123', 'redirect_url' => 'x'], 201)]);
 
-        $t = (new MidtransGateway)->buatTransaksi('PSN-0015-1', 900000, self::PEMBELI, 45);
+        $t = (new MidtransGateway)->buatTransaksi('PSN-0015-1', 900000, self::PEMBELI, 45, 'http://fe.test/user/pesanan/15/bayar');
 
         $this->assertSame(['PSN-0015-1', 'tok-123'], [$t->orderId, $t->snapToken]);
         Http::assertSent(function (Request $r) {
@@ -28,6 +28,7 @@ class MidtransGatewayTest extends TestCase
                 && $r->hasHeader('Authorization', 'Basic '.base64_encode('SB-Mid-server-contoh:'))
                 && $r['transaction_details'] === ['order_id' => 'PSN-0015-1', 'gross_amount' => 900000]
                 && $r['expiry'] === ['unit' => 'minutes', 'duration' => 45]
+                && $r['callbacks'] === ['finish' => 'http://fe.test/user/pesanan/15/bayar']
                 && $r['customer_details']['email'] === 'budi@mail.test';
         });
     }
@@ -37,7 +38,7 @@ class MidtransGatewayTest extends TestCase
         config(['midtrans.server_key' => 'SB-Mid-server-contoh']);
         Http::fake(['*' => Http::response(['error_messages' => ['x']], 401)]);
         try {
-            (new MidtransGateway)->buatTransaksi('PSN-1-1', 1000, self::PEMBELI, 60);
+            (new MidtransGateway)->buatTransaksi('PSN-1-1', 1000, self::PEMBELI, 60, 'http://fe.test/x');
             $this->fail('Seharusnya melempar exception');
         } catch (\Illuminate\Http\Client\RequestException) {
             $this->addToAssertionCount(1);
@@ -45,7 +46,7 @@ class MidtransGatewayTest extends TestCase
 
         config(['midtrans.server_key' => null]);
         $this->expectException(\RuntimeException::class);
-        (new MidtransGateway)->buatTransaksi('PSN-1-1', 1000, self::PEMBELI, 60);
+        (new MidtransGateway)->buatTransaksi('PSN-1-1', 1000, self::PEMBELI, 60, 'http://fe.test/x');
     }
 
     /** 404 "Transaction doesn't exist": pesanan belum pernah dibayar. Bukan galat: INFO satu baris, tanpa exception. */

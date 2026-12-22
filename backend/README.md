@@ -63,6 +63,8 @@ Secara bawaan `MAIL_MAILER=log`, jadi email tidak terkirim. Isinya ditulis ke `s
 
 Untuk mengirim email sungguhan, pakai `MAIL_MAILER=smtp` dan isi `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`. Tautan di email memakai `FRONTEND_URL`.
 
+Periksa pengaturannya dengan mengirim satu email uji: `php artisan email:uji alamat@anda.com`.
+
 ## Pembayaran
 
 `PEMBAYARAN_GATEWAY` punya dua nilai:
@@ -105,6 +107,15 @@ Perintah ini menjalankan `migrate:fresh --seed` dan menghapus semua berkas ungga
 
 Perintah ini menolak jalan di production, dan hanya mau jalan di database yang namanya sama dengan `DEMO_RESET_DATABASE` (bawaan `rental_mobil`).
 
+## Menghapus satu akun pelanggan (pengujian)
+
+```bash
+php artisan pelanggan:hapus budi@mail.com          # lihat saja: akun dan jumlah data yang akan terhapus
+php artisan pelanggan:hapus budi@mail.com --force  # hapus, setelah mengetik ulang email
+```
+
+Menghapus satu akun pelanggan beserta pesanan, pembayaran, serah terima, jaminan, pengembalian, review, token, pendaftaran tertunda, dan berkas fotonya, supaya emailnya bisa dipakai mendaftar lagi. Ditolak untuk admin, akun dengan pesanan berjalan, atau refund yang masih menunggu. Hanya jalan bila `RENTAL_IZINKAN_HAPUS_PELANGGAN=true` (bawaan `false`, juga berlaku di production); kembalikan ke `false` sesudah pengujian.
+
 ## Tugas terjadwal
 
 | Perintah                          | Jadwal        | Fungsi                                                    |
@@ -113,7 +124,7 @@ Perintah ini menolak jalan di production, dan hanya mau jalan di database yang n
 | `refund:ulangi-tertunda`          | tiap 10 menit | mengulang refund Midtrans yang tertinggal                 |
 | `pemesanan:tutup-tidak-diambil`   | 00:10         | menutup pesanan yang tidak diambil                        |
 | `sampah:bersihkan`                | 02:00         | membuang permanen data di tempat sampah lewat HARI_SAMPAH hari (bawaan 30) |
-| `akun:bersihkan-belum-verifikasi` | 02:30         | menghapus akun yang tidak diverifikasi lebih dari 30 hari |
+| `akun:bersihkan-belum-verifikasi` | 02:30         | menghapus akun lama dan pendaftaran tertunda yang tidak diverifikasi lebih dari 30 hari |
 
 Semua tugas idempoten dan menyaring berdasarkan keadaan data, bukan waktu jalan terakhir. Bila server mati beberapa jam, jalan berikutnya mengejar semuanya: pesanan kedaluwarsa tetap dibatalkan, refund tertunda tetap diulang, dan pembersihan tetap berjalan. Tugas harian yang jamnya terlewat menunggu jam yang sama keesokan harinya.
 
@@ -133,15 +144,15 @@ Lewat batas dijawab 429 `TERLALU_BANYAK_PERCOBAAN` dengan header `Retry-After`.
 
 | Endpoint               | Batas                                    |
 | ---------------------- | ---------------------------------------- |
-| login                  | 5 per menit per IP, 10 per jam per email |
+| login                  | 20 per menit per IP, 5 gagal per menit per email dan IP, 10 gagal per jam per email |
 | lupa kata sandi        | 5 per menit per IP, 3 per jam per email  |
 | reset kata sandi       | 5 per menit per IP                       |
-| daftar                 | 10 per jam per IP                        |
-| kirim ulang verifikasi | 3 per jam per email dan IP               |
+| daftar                 | 30 per jam per IP, 5 per jam per email   |
+| kirim ulang verifikasi | 3 per jam per email, 20 per jam per IP (gagal kirim oleh server tidak dihitung) |
 
 ## Catatan untuk production
 
-- `APP_ENV=production` dan `APP_DEBUG=false`. Aplikasi menolak jalan bila `APP_DEBUG=true`, `MAIL_MAILER=log`, atau `PEMBAYARAN_GATEWAY` bukan `midtrans`.
+- `APP_ENV=production` dan `APP_DEBUG=false`. Aplikasi menolak jalan bila `APP_DEBUG=true`, `PEMBAYARAN_GATEWAY` bukan `midtrans`, `MAIL_MAILER` `log` atau `array` (termasuk di dalam `failover`), `MAIL_HOST` kosong atau lokal, `MAIL_FROM_ADDRESS` kosong atau `example.com`, atau `FRONTEND_URL` kosong, bukan `https://`, atau localhost.
 - Isi `ADMIN_PASSWORD` dengan kata sandi sendiri sebelum `php artisan migrate --seed`. Seeder menolak kata sandi bawaan di production.
 - Isi `TRUSTED_PROXIES` dengan IP proxy bila server di belakang nginx atau Cloudflare. Kalau kosong, semua pengguna terbaca satu IP dan berbagi jatah batas laju.
 - Isi `CORS_ALLOWED_ORIGINS` dengan alamat frontend, dipisah koma, tanpa garis miring di akhir. Kalau kosong, nilainya `FRONTEND_URL`.

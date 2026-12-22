@@ -61,6 +61,7 @@ class PerpanjangSewaTest extends TestCase
         $this->assertMatchesRegularExpression('/^'.$p->nomor.'-2-[a-z0-9]{6}$/', $bayar->order_id_midtrans);
         $this->assertSame('snap-palsu-'.$bayar->order_id_midtrans, $r->json('data.midtrans.snap_token'));
         $this->assertSame($p->nomor.'-2', $r->json('data.midtrans.kode_pembayaran'));
+        $this->assertSame(config('rental.frontend_url')."/user/pesanan/{$p->id_pemesanan}", app(PembayaranGateway::class)->transaksiDibuat[0]['urlSelesai']);
         $this->assertSame('menunggu', $bayar->status);
 
         $p->refresh();
@@ -178,6 +179,7 @@ class PerpanjangSewaTest extends TestCase
         $this->assertCount(2, $baris);
         $this->assertStringStartsWith($p->nomor.'-3-', $baris[1]->order_id_midtrans);
         $this->assertSame('snap-palsu-'.$baris[1]->order_id_midtrans, $r->json('data.midtrans.snap_token'));
+        $this->assertSame(config('rental.frontend_url')."/user/pesanan/{$p->id_pemesanan}", app(PembayaranGateway::class)->transaksiDibuat[1]['urlSelesai']);
 
         // Yang dibayar boleh token mana pun; sisanya gagal
         $this->notif($baris[0]->order_id_midtrans, 'settlement', 900000)->assertOk();
