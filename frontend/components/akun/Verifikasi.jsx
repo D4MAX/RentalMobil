@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { CheckCircle, CircleNotch, WarningCircle } from "@/components/ui/ikon";
 import KirimUlang from "./KirimUlang";
+
+// Akunnya sudah ada (tautan diklik lagi, atau email sudah terdaftar): cukup masuk, bukan kegagalan.
+const SUDAH_ADA = ["TOKEN_SUDAH_DIPAKAI", "EMAIL_SUDAH_TERDAFTAR"];
 
 // Dibuka dari tautan di email: /verifikasi-email?token=...
 export default function Verifikasi() {
@@ -37,42 +41,65 @@ export default function Verifikasi() {
   if (berhasil) {
     return (
       <div className="tengah">
-        <div className="kosong" style={{ padding: "8px 0 16px" }}>
-          <div className="ikon" aria-hidden="true">
-            ✅
-          </div>
+        <div className="status-akun" role="status">
+          <span className="ikon-akun sukses">
+            <CheckCircle size={40} aria-hidden="true" />
+          </span>
+          <h2>Akun berhasil dibuat</h2>
+          <p>Silakan masuk.</p>
         </div>
-        <div className="alert sukses" role="status">
-          Email berhasil diverifikasi. Anda bisa menutup tab ini dan kembali ke halaman sebelumnya.
+        <Link className="btn blok" href="/masuk?verif=1">
+          Masuk
+        </Link>
+      </div>
+    );
+  }
+  if (SUDAH_ADA.includes(galat?.code)) {
+    return (
+      <div className="tengah">
+        <div className="status-akun" role="status">
+          <span className="ikon-akun sukses">
+            <CheckCircle size={40} aria-hidden="true" />
+          </span>
+          <h2>{galat.message}</h2>
         </div>
-        <p>
-          <Link className="btn blok" href="/masuk?verif=1">
-            Lanjut ke Login
-          </Link>
-        </p>
+        <Link className="btn blok" href="/masuk">
+          Masuk
+        </Link>
       </div>
     );
   }
   if (token && !galat) {
     return (
-      <p className="memuat tengah" role="status">
-        Memverifikasi email...
-      </p>
+      <div className="tengah">
+        <div className="status-akun" role="status">
+          <span className="ikon-akun">
+            <CircleNotch className="ikon-putar" size={40} aria-hidden="true" />
+          </span>
+          <h2>Memverifikasi email...</h2>
+        </div>
+      </div>
     );
   }
   return (
     <div className="tengah">
-      <div className="kosong" style={{ padding: "8px 0 16px" }}>
-        <div className="ikon" aria-hidden="true">
-          ⚠️
-        </div>
+      <div key="gagal" className="status-akun" role="alert">
+        <span className="ikon-akun galat">
+          <WarningCircle size={40} aria-hidden="true" />
+        </span>
+        <h2>Verifikasi gagal</h2>
+        <p>
+          {galat?.status === 0
+            ? galat.message
+            : "Tautan verifikasi tidak valid, sudah dipakai, atau sudah kedaluwarsa (berlaku 10 menit)."}
+        </p>
       </div>
-      <div className="alert galat" role="alert">
-        {galat?.status === 0 ? galat.message : "Tautan verifikasi tidak valid atau sudah kedaluwarsa (berlaku 10 menit)."}
-      </div>
-      <p>Minta tautan baru dengan email yang Anda pakai saat mendaftar.</p>
+      <p className="pengantar">
+        Akun dibuat setelah tautan verifikasi diklik. Minta tautan baru dengan email yang Anda pakai saat mendaftar;
+        bila akun sudah dibuat, silakan masuk.
+      </p>
       <KirimUlang pakaiIsian />
-      <p className="kecil" style={{ marginTop: "16px" }}>
+      <p className="tautan-akun">
         <Link className="tautan" href="/masuk">
           Kembali ke Login
         </Link>

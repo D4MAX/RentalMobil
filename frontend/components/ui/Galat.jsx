@@ -18,7 +18,7 @@ export function GalatKolom({ galat, nama }) {
   const pesan = galat?.errors?.[nama];
   if (!pesan) return null;
   return (
-    <p id={`galat-${nama}`} className="hint galat-kolom">
+    <p id={`galat-${nama}`} className="hint galat-kolom" role="alert">
       <WarningCircle size={16} weight="fill" aria-hidden="true" />
       <span>{[].concat(pesan).join(" ")}</span>
     </p>

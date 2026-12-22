@@ -668,3 +668,42 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 .h-umum .nilai-terkunci .btn:disabled { cursor: not-allowed; }
 .h-admin .aksi-sejajar { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 .h-admin .nowrap { white-space: nowrap; }
+
+/* ===== Alur akun (masuk, daftar, cek email, verifikasi): kartu 440 px, satu tombol utama, ikon status sejenis ===== */
+.h-umum .kartu-akun { max-width: 440px; margin: 0 auto; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .h-umum .kartu-akun { padding: 24px 20px; } }
+.h-umum .kartu-akun .btn { gap: 8px; }
+.h-umum .kartu-akun .btn.blok { padding: 12px 16px; }
+.h-umum .kartu-akun .field, .h-umum .kartu-akun .alert { text-align: left; }
+.h-umum .kartu-akun .pengantar { margin: 0 0 20px; text-align: center; text-wrap: balance; color: #6b6259; }
+.h-umum .kartu-akun .pengantar b { color: #2b1a10; }
+.h-umum .kartu-akun .tautan-akun { margin: 12px 0 0; text-align: center; }
+.h-umum .kartu-akun .tautan-akun .tautan, .h-umum .bantuan-akun .tautan { display: inline-flex; align-items: center; min-height: 44px; }
+.h-umum .kartu-akun .form-umum input:focus-visible { outline: 2px solid #b9571a; outline-offset: 1px; }
+.h-umum .kartu-akun .batas-kirim { margin: 8px 0 0; text-align: center; }
+.h-umum .kirim-ulang-singkat { margin-bottom: 20px; }
+.h-umum .kartu-akun .form-umum p:has(> .btn.blok) { margin: 0 0 12px; }
+
+/* blok bantuan di bawah galat login */
+.h-umum .bantuan-akun { margin-bottom: 20px; padding: 2px 14px; border: 1px solid #e6d3c3; border-radius: 10px; background: #fffaf5; font-size: 13px; }
+.h-umum .bantuan-akun p { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; line-height: 1.4; }
+.h-umum .bantuan-akun p + p { border-top: 1px solid #e6d3c3; }
+.h-umum .bantuan-akun .tautan { flex: none; }
+
+/* ikon dan teks status: cek email, memeriksa, berhasil, gagal */
+.h-umum .ikon-akun { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; background: #fdf0e6; color: #b9571a; }
+.h-umum .ikon-akun.sukses { background: #e3f6ea; color: #1e7a3a; }
+.h-umum .ikon-akun.galat { background: #fdecea; color: #c0392b; }
+.h-umum .status-akun { margin: 8px 0 20px; }
+.h-umum .status-akun h2 { margin: 0; font-size: 20px; }
+.h-umum .status-akun p { margin: 6px 0 0; }
+
+/* langkah di halaman cek email */
+.h-umum .langkah-akun { list-style: none; counter-reset: langkah; display: grid; gap: 10px; margin: 0 0 16px; padding: 16px; border-radius: 10px; background: #fdf3ea; text-align: left; }
+.h-umum .langkah-akun li { counter-increment: langkah; display: flex; align-items: center; gap: 12px; font-weight: 500; }
+.h-umum .langkah-akun li::before { content: counter(langkah); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #b9571a; color: #fff; font-size: 13px; font-weight: 600; }
+.h-umum .catatan-akun { margin: 0 0 20px; font-size: 13px; color: #6b6259; }
+
+/* indikator proses: memakai keyframes yang sama dengan unggah thumbnail admin */
+.h-umum .ikon-putar { flex: none; animation: thumb-putar .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .h-umum .ikon-putar { animation-duration: 3s; } }
