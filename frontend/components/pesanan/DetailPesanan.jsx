@@ -36,18 +36,28 @@ export default function DetailPesanan() {
 
   // Cadangan webhook: POST /pemesanan/{id}/sinkron-pembayaran menanyakan Midtrans lewat BE dan menjawab bentuk detail.
   // Hanya untuk pesanan menunggu pembayaran dengan pembayaran sewa yang belum final.
-  // ?bayar=proses|tutup dari callback Snap, atau query transaction_status dari pengalihan Midtrans
-  const dariBayar = q.get("bayar") === "proses" || q.has("transaction_status");
-  const kembaliSnap = dariBayar || q.get("bayar") === "tutup";
-  // transaction_id (wajib untuk DANA) dikirim sekali pada sinkron pertama; BE menyimpannya untuk sinkron berikutnya
-  const tid = idTransaksi(q.get("tid") || q.get("transaction_id"));
+  // ?bayar=proses|tutup dari callback Snap, atau query pengalihan Midtrans (order_id, status_code, transaction_status,
+  // transaction_id). Dibaca sekali lalu dihapus dari URL, supaya refresh/kembali tidak memicu sinkron berulang.
+  const [dariUrl] = useState(() => ({
+    dariBayar: q.get("bayar") === "proses" || q.has("transaction_status"),
+    kembaliSnap: q.has("bayar") || q.has("transaction_status"),
+    gagal: ["deny", "cancel", "expire", "failure"].includes(q.get("transaction_status")),
+    // transaction_id (wajib untuk DANA) dikirim sekali pada sinkron pertama; BE menyimpannya untuk sinkron berikutnya
+    tid: idTransaksi(q.get("tid") || q.get("transaction_id")),
+  }));
+  const { dariBayar, kembaliSnap, tid } = dariUrl;
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const tidTerkirim = useRef(null);
   const [cek, setCek] = useState({ sibuk: false, pesan: null, habis: false });
   const belumFinal = (x) => x?.status === "menunggu_pembayaran" && x.pembayaran?.status === "menunggu";
+  // Pembayaran perpanjangan yang belum final juga disinkronkan (pengalihan Midtrans sesudah bayar perpanjangan)
+  const perluSinkron = (x) => belumFinal(x) || !!x?.perpanjangan?.menunggu;
 
   /** Satu kali sinkron; true bila status masih menunggu (boleh dicoba lagi). */
   async function sinkron() {
-    if (!belumFinal(d)) return false;
+    if (!perluSinkron(d)) return false;
     setCek((c) => ({ ...c, sibuk: true, pesan: null }));
     try {
       const kirimTid = tid && tidTerkirim.current !== tid;
@@ -57,13 +67,16 @@ export default function DetailPesanan() {
       );
       if (kirimTid) tidTerkirim.current = tid;
       ganti(r.data);
-      if (r.data.status === "dikonfirmasi") setPesanOk("Pembayaran diterima. Pesanan Anda sudah dikonfirmasi.");
+      if (belumFinal(d) && r.data.status === "dikonfirmasi")
+        setPesanOk("Pembayaran diterima. Pesanan Anda sudah dikonfirmasi.");
+      else if (d.perpanjangan?.menunggu && !r.data.perpanjangan?.menunggu)
+        setPesanOk("Pembayaran perpanjangan diterima. Tanggal kembali sudah diperbarui.");
       const pesan =
         r.meta?.midtrans_terjangkau === false
           ? { jenis: "info", teks: "Belum bisa memeriksa ke Midtrans, coba lagi sebentar." }
           : null;
       setCek((c) => ({ ...c, sibuk: false, pesan }));
-      return belumFinal(r.data);
+      return perluSinkron(r.data);
     } catch (err) {
       const pesan =
         err.status === 429
@@ -130,13 +143,28 @@ export default function DetailPesanan() {
 
   return (
     <>
-      {dariBayar && belumFinal(d) && (
-        <div className="alert info" role="status">
-          {cek.habis
-            ? "Konfirmasi pembayaran belum diterima. Tekan Cek status pembayaran beberapa saat lagi."
-            : "Menunggu konfirmasi pembayaran dari Midtrans. Status diperiksa otomatis."}
+      {dariBayar && perluSinkron(d) && (
+        <div className={`alert ${dariUrl.gagal ? "galat" : "info"}`} role="status">
+          {dariUrl.gagal
+            ? "Pembayaran gagal atau dibatalkan di Midtrans. Silakan bayar ulang sebelum batas waktu."
+            : cek.habis
+              ? "Pembayaran belum selesai. Bila memilih virtual account, QRIS, atau gerai, selesaikan sesuai petunjuk " +
+                "Midtrans sebelum batas waktu, lalu tekan Cek status pembayaran."
+              : "Menunggu konfirmasi pembayaran dari Midtrans. Status diperiksa otomatis."}
         </div>
       )}
+      {dariBayar &&
+        !perluSinkron(d) &&
+        !pesanOk &&
+        (d.status === "dibatalkan" || ["gagal", "kedaluwarsa"].includes(p?.status) ? (
+          <div className="alert galat" role="alert">
+            Pembayaran tidak berhasil.{d.status === "dibatalkan" ? " Pesanan dibatalkan." : ""}
+          </div>
+        ) : (
+          <div className="alert sukses" role="status">
+            Pembayaran diterima.
+          </div>
+        ))}
       {pesanOk && (
         <div className="alert sukses" role="status">
           {pesanOk}

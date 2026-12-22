@@ -56,23 +56,26 @@ export default function Pembayaran() {
     if (t) setTimeout(() => setToken(t), 0);
   }, [id]);
 
-  useEffect(() => {
-    if (d && d.status !== "menunggu_pembayaran" && d.status !== "dibatalkan") router.replace(`/user/pesanan/${d.id}`);
-  }, [d, router]);
-
-  // Kembali lewat pengalihan Midtrans (query order_id, status_code, transaction_status): lanjut ke detail untuk sinkron
+  // Kembali lewat pengalihan Midtrans (callbacks.finish; query order_id, status_code, transaction_status,
+  // transaction_id): query diteruskan apa adanya ke detail, yang menyinkronkan sekali lalu membersihkan URL.
+  // replace: alamat berparameter tidak tertinggal di riwayat, jadi tombol kembali tidak memicu sinkron lagi.
   const dialihkan = q.has("transaction_status");
-  const tidAlih = q.get("transaction_id");
   useEffect(() => {
-    if (dialihkan) router.replace(alamatProses(id, tidAlih));
-  }, [dialihkan, tidAlih, id, router]);
+    if (dialihkan) router.replace(`/user/pesanan/${id}?${window.location.search.slice(1)}`);
+  }, [dialihkan, id, router]);
+
+  // !dialihkan: jangan menimpa pengalihan di atas (query Midtrans akan hilang)
+  useEffect(() => {
+    if (d && !dialihkan && d.status !== "menunggu_pembayaran" && d.status !== "dibatalkan")
+      router.replace(`/user/pesanan/${d.id}`);
+  }, [d, dialihkan, router]);
 
   // Kembali dari Midtrans lewat tombol back tidak memicu callback Snap, dan webhook tak sampai ke localhost:
   // tanya status ke Midtrans lewat BE saat halaman dibuka dan saat dipulihkan dari bfcache.
   const menunggu = d?.status === "menunggu_pembayaran";
   const terapkan = useEffectEvent((data) => ganti(data));
   useEffect(() => {
-    if (!menunggu) return;
+    if (!menunggu || dialihkan) return; // dialihkan: detail yang menyinkronkan, cegah sinkron ganda
     const cek = () =>
       api
         .post(`/pemesanan/${encodeURIComponent(id)}/sinkron-pembayaran`)
@@ -82,7 +85,7 @@ export default function Pembayaran() {
     const pulih = (e) => e.persisted && cek();
     window.addEventListener("pageshow", pulih);
     return () => window.removeEventListener("pageshow", pulih);
-  }, [menunggu, id]);
+  }, [menunggu, dialihkan, id]);
 
   if (awal) return <Rangka label="Memuat pesanan" baris={4} polos />;
   if (galat) {
