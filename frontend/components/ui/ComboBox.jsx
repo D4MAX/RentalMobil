@@ -1,20 +1,22 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 // Combobox buatan sendiri (pengganti datalist dan select bawaan browser).
-// ketat=true : nilai harus salah satu opsi (provinsi); teks yang diketik baru dipakai bila cocok saat fokus pergi.
-// ketat=false: teks bebas, opsi hanya saran (kabupaten/kota); setiap ketikan langsung jadi nilai.
+// Nilai harus salah satu opsi; mengetik hanya menyaring. Saat fokus pergi, teks yang tidak sama dengan opsi dikosongkan.
 // kosongTeks : isi panel bila tidak ada opsi sama sekali (mis. provinsi belum dipilih).
-export default function ComboBox({ id, value, onChange, opsi, ketat = false, kosongTeks = "", ...sisa }) {
+export default function ComboBox({ id, value, onChange, opsi, kosongTeks = "", ...sisa }) {
   const uid = useId();
   const idDaftar = `${uid}-daftar`;
   const [buka, setBuka] = useState(false);
   const [kueri, setKueri] = useState(""); // kosong = belum mengetik, tampilkan semua opsi
-  const [ketik, setKetik] = useState(null); // teks sementara (mode ketat) sebelum dipilih
+  const [ketik, setKetik] = useState(null); // teks sementara sebelum dipilih
   const [aktif, setAktif] = useState(-1);
 
   const tampil = ketik ?? value;
+  const ref = useRef(null);
+  // form tidak bisa dikirim selama isinya masih ketikan (mis. diisi otomatis oleh browser tanpa fokus)
+  useEffect(() => ref.current.setCustomValidity(ketik ? "Pilih dari daftar." : ""), [ketik]);
   const cocok = useMemo(() => {
     const q = kueri.trim().toLowerCase();
     return q ? opsi.filter((o) => o.toLowerCase().includes(q)) : opsi;
@@ -24,18 +26,14 @@ export default function ComboBox({ id, value, onChange, opsi, ketat = false, kos
     if (buka && aktif >= 0) document.getElementById(`${uid}-${aktif}`)?.scrollIntoView({ block: "nearest" });
   }, [buka, aktif, uid]);
 
-  function tutup() {
+  function tutup(batalkan) {
     setBuka(false);
     setAktif(-1);
     setKueri("");
-    if (ketat && ketik !== null) {
+    if (ketik !== null) {
       const t = ketik.trim().toLowerCase();
-      if (!t) onChange("");
-      else {
-        const sama = opsi.find((o) => o.toLowerCase() === t);
-        if (sama) onChange(sama);
-      }
-      setKetik(null); // tampilan kembali ke nilai yang sah
+      if (!batalkan) onChange(opsi.find((o) => o.toLowerCase() === t) || "");
+      setKetik(null);
     }
   }
 
@@ -49,12 +47,11 @@ export default function ComboBox({ id, value, onChange, opsi, ketat = false, kos
 
   function onInput(e) {
     const v = e.target.value;
-    if (ketat) setKetik(v);
-    else onChange(v);
+    setKetik(v);
     setKueri(v);
     setBuka(true);
     const q = v.trim().toLowerCase();
-    setAktif(ketat && q && opsi.some((o) => o.toLowerCase().includes(q)) ? 0 : -1);
+    setAktif(q && opsi.some((o) => o.toLowerCase().includes(q)) ? 0 : -1);
   }
 
   function onKeyDown(e) {
@@ -68,14 +65,14 @@ export default function ComboBox({ id, value, onChange, opsi, ketat = false, kos
       if (!cocok.length) return;
       setAktif((a) => (e.key === "ArrowDown" ? Math.min(a + 1, cocok.length - 1) : Math.max(a - 1, 0)));
     } else if (e.key === "Enter") {
-      if (buka && aktif >= 0 && cocok[aktif]) {
-        e.preventDefault(); // memilih saran, bukan mengirim form
-        pilih(cocok[aktif]);
-      } else if (buka) tutup();
+      if (!buka) return;
+      e.preventDefault(); // memilih opsi atau menutup daftar, bukan mengirim form
+      if (cocok[aktif]) pilih(cocok[aktif]);
+      else tutup();
     } else if (e.key === "Escape" && buka) {
       e.preventDefault();
       e.stopPropagation();
-      tutup();
+      tutup(true); // kembali ke pilihan sebelumnya
     }
   }
 
@@ -83,6 +80,7 @@ export default function ComboBox({ id, value, onChange, opsi, ketat = false, kos
     <div className="kombo">
       <input
         {...sisa}
+        ref={ref}
         id={id}
         type="text"
         role="combobox"
@@ -96,7 +94,7 @@ export default function ComboBox({ id, value, onChange, opsi, ketat = false, kos
         onKeyDown={onKeyDown}
         onFocus={() => setBuka(true)}
         onClick={() => setBuka(true)}
-        onBlur={tutup}
+        onBlur={() => tutup()}
       />
       <span className="kombo-panah" aria-hidden="true" />
       {buka && (

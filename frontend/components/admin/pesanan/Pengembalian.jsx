@@ -9,7 +9,7 @@ import { BAGIAN, BBM, bersihkanForm, galatKeNamaIsian, TAMBAHAN } from "@/lib/la
 import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
 import { useMuat } from "@/lib/useMuat";
-import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
+import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 import InputRupiah from "@/components/ui/InputRupiah";
 
 const PESAN_PERPANJANGAN =
@@ -35,13 +35,18 @@ export default function Pengembalian() {
   const [ringkas, setRingkas] = useState(null);
   const [galatRingkas, setGalatRingkas] = useState(null);
   const [galatPratinjau, setGalatPratinjau] = useState(null); // galat kolom dari pratinjau
-  const { sibuk, galat, kirim } = useKirim();
+  const { sibuk, galat, setGalat, kirim } = useKirim();
   const tunda = useRef(null);
   const urut = useRef(0);
 
   useEffect(() => {
     if (d && !d.aksi?.bisa_selesaikan) router.replace(`/admin/pesanan/${id}`);
   }, [d, id, router]);
+
+  // tombol simpan ada di ujung bawah: bawa admin ke isian yang ditolak back-end
+  useEffect(() => {
+    if (galat) formRef.current?.querySelector(".galat-kolom, .alert.galat")?.scrollIntoView({ block: "center" });
+  }, [galat]);
 
   function dataForm(tanpaFoto) {
     const form = formRef.current;
@@ -62,7 +67,10 @@ export default function Pengembalian() {
       },
       (err) => {
         if (no !== urut.current) return;
-        const ket = Object.entries(err.errors || {}).filter(([k]) => k.startsWith("keterangan"));
+        const ket = Object.entries(err.errors || {}).filter(
+          // odometer yang masih kosong belum perlu ditandai merah
+          ([k]) => k.startsWith("keterangan") || (k === "odometer_akhir" && formRef.current?.elements[k]?.value),
+        );
         setGalatPratinjau(ket.length ? galatKeNamaIsian({ errors: Object.fromEntries(ket) }) : null);
         setGalatRingkas(
           err.errors
@@ -137,6 +145,11 @@ export default function Pengembalian() {
             <Info label="Tarif per hari" isi={rupiah(Math.round(d.total_biaya / d.durasi))} />
             <Info label="Kembali paling lambat" isi={`${tanggal(d.tgl_kembali, true)}, 23.59`} />
           </div>
+          {!lk && (
+            <div className="teks-tujuan jarak">
+              <Info label="Tujuan perjalanan" isi={d.tujuan || "-"} />
+            </div>
+          )}
         </section>
         <section className="kartu">
           <Langkah no="1" judul="Pengembalian" />
@@ -163,50 +176,58 @@ export default function Pengembalian() {
               <GalatKolom galat={g} nama="jam_kembali" />
             </div>
           </div>
-          {lk && (
-            <div className="kolom-2 jarak">
-              <div>
-                <label htmlFor="odoz">
-                  Odometer akhir (km){" "}
-                  <span className="kecil abu">
-                    awal: {st0.odometer_awal != null ? `${Number(st0.odometer_awal).toLocaleString("id-ID")} km` : "-"}
-                  </span>
-                </label>
-                <input id="odoz" name="odometer_akhir" type="number" min={st0.odometer_awal || 0} step="1" required />
-                <GalatKolom galat={g} nama="odometer_akhir" />
-              </div>
-              <div>
-                <label htmlFor="bbmk">
-                  BBM saat kembali <span className="kecil abu">awal: {BBM[st0.bbm_awal] || "-"}</span>
-                </label>
-                <select id="bbmk" name="bbm_akhir" required>
-                  {Object.entries(BBM).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="kurang">Biaya kekurangan BBM (Rp)</label>
-                <InputRupiah id="kurang" name="biaya_kekurangan_bbm" defaultValue="0" required />
-              </div>
-              <div>
-                <label htmlFor="bersih">Kebersihan</label>
-                <select id="bersih" name="kebersihan" required>
-                  <option value="bersih">Bersih</option>
-                  <option value="kotor_biasa">Kotor biasa</option>
-                  <option value="sangat_kotor">Sangat kotor</option>
-                </select>
-              </div>
+          <div className="kolom-2 jarak">
+            <div>
+              <label htmlFor="odoz">Odometer akhir (km)</label>
+              <InputRupiah
+                id="odoz"
+                name="odometer_akhir"
+                required
+                min={st0.odometer_awal != null ? Number(st0.odometer_awal) + 1 : undefined}
+                onChange={() => setGalat(null)}
+                {...tandai(g, "odometer_akhir")}
+              />
+              <p className="hint">
+                Odometer awal:{" "}
+                <b>{st0.odometer_awal != null ? `${Number(st0.odometer_awal).toLocaleString("id-ID")} km` : "-"}</b>
+              </p>
+              <GalatKolom galat={g} nama="odometer_akhir" />
             </div>
-          )}
+            {lk && (
+              <>
+                <div>
+                  <label htmlFor="bbmk">
+                    BBM saat kembali <span className="kecil abu">awal: {BBM[st0.bbm_awal] || "-"}</span>
+                  </label>
+                  <select id="bbmk" name="bbm_akhir" required>
+                    {Object.entries(BBM).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="kurang">Biaya kekurangan BBM (Rp)</label>
+                  <InputRupiah id="kurang" name="biaya_kekurangan_bbm" defaultValue="0" required />
+                </div>
+                <div>
+                  <label htmlFor="bersih">Kebersihan</label>
+                  <select id="bersih" name="kebersihan" required>
+                    <option value="bersih">Bersih</option>
+                    <option value="kotor_biasa">Kotor biasa</option>
+                    <option value="sangat_kotor">Sangat kotor</option>
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
         </section>
         <section className="kartu">
           <Langkah no="2" judul="Pemeriksaan Kondisi" />
           <p className="ket">Isi tiap bagian. Jika tidak baik, biaya perbaikan, keterangan, dan foto wajib diisi.</p>
           <div className="tabel-bungkus">
-            <table className="tabel">
+            <table className="tabel tabel-periksa">
               <thead>
                 <tr>
                   <th>Bagian</th>
@@ -239,11 +260,7 @@ export default function Pengembalian() {
                       </td>
                       <td>
                         {rusak ? (
-                          <InputRupiah
-                            name={`biaya[${b}]`}
-                            aria-label={`Biaya perbaikan ${n}`}
-                            required
-                          />
+                          <InputRupiah name={`biaya[${b}]`} aria-label={`Biaya perbaikan ${n}`} required />
                         ) : (
                           <span className="abu">-</span>
                         )}
@@ -266,13 +283,7 @@ export default function Pengembalian() {
                       </td>
                       <td>
                         {rusak ? (
-                          <input
-                            name={`foto[${b}]`}
-                            type="file"
-                            accept="image/jpeg,image/png"
-                            aria-label={`Foto ${n}`}
-                            required
-                          />
+                          <FotoBagian nama={`foto[${b}]`} label={`Foto ${n}`} />
                         ) : (
                           <span className="abu">-</span>
                         )}
@@ -404,6 +415,24 @@ export default function Pengembalian() {
           </p>
         </section>
       </form>
+    </>
+  );
+}
+
+// Nama berkas ditulis sendiri di bawah tombol karena browser memotongnya ("Ti..ih") di kolom sempit.
+function FotoBagian({ nama, label }) {
+  const [berkas, setBerkas] = useState("");
+  return (
+    <>
+      <input
+        name={nama}
+        type="file"
+        accept="image/jpeg,image/png"
+        aria-label={label}
+        required
+        onChange={(e) => setBerkas(e.target.files[0]?.name || "")}
+      />
+      <span className="nama-berkas">{berkas || "Belum ada foto dipilih"}</span>
     </>
   );
 }

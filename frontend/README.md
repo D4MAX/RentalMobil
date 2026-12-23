@@ -26,7 +26,7 @@ Akun admin awal mengikuti seeder back-end. Admin bisa mengganti kata sandi kapan
 | Bagian | File | Keterangan |
 |---|---|---|
 | Panggilan API | `lib/api.js` | `api.get/post/put/patch/del`, token Bearer otomatis, galat jadi `ApiError` (status, code, galat per kolom 422), `unduh()` untuk PDF |
-| Sesi login | `components/sesi/SesiProvider.jsx` | token dan akun di `localStorage`; 401 = sesi habis, diarahkan ke halaman login |
+| Sesi login | `components/sesi/SesiProvider.jsx` | token dan akun di `localStorage`; 401 = sesi habis: `/admin` dan `/user` diarahkan ke halaman login, halaman umum tetap terbuka dengan info "Sesi berakhir" |
 | Penjagaan halaman | `components/sesi/Penjaga.jsx` | `akses="user"`, `"admin"`, atau `"tamu-saja"`; tamu diarahkan ke login dengan `?next=` |
 | Memuat data | `lib/useMuat.js` | status memuat, galat, dan muat ulang |
 | Kirim form | `lib/useKirim.js` | tombol sibuk dan pesan galat; galat 422 tampil di bawah isian (`components/ui/Galat.jsx`) |

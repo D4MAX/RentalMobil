@@ -147,7 +147,7 @@ export default function KontenIndex({ base = "" }) {
                 <li>Penginapan sopir</li>
               </ul>
               <p className="catatan">
-                Berlaku untuk tujuan di Malang dan Batu; di luar itu hubungi admin lewat WhatsApp.
+                Tujuan di luar Malang dan Batu dapat dikenakan biaya tambahan yang dikonfirmasi admin.
               </p>
             </div>
           </div>

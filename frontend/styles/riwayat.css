@@ -178,8 +178,8 @@
 /* penilaian langsung di kartu riwayat (sesuai Figma) */
 .h-riwayat .nilai-inline textarea{width:100%;min-height:70px;margin:8px 0;padding:10px 12px;border:1px solid #d9d2c7;border-radius:10px;font:inherit;resize:vertical}
 .h-riwayat .nilai-inline .bintang-pilih label{font-size:28px}
-.h-riwayat .nilai-sudah .bintang{color:#f2a900;font-size:24px;letter-spacing:3px}
-.h-riwayat .nilai-sudah .ulasan-teks{background:#f4efe9;border-radius:10px;padding:10px 12px;margin:6px 0 0}
+.h-riwayat .nilai-sudah .bintang{display:flex;gap:3px;color:#a87400}
+.h-riwayat .nilai-sudah .ulasan-teks{background:#f4efe9;border-radius:10px;padding:10px 12px;margin:6px 0 0;overflow-wrap:anywhere}
 .h-riwayat .tagihan.lunas{background:#e6f4ea;color:#1e6b34;border-color:#b7dfc2}
 
 /* tombol aksi dan "Lihat detail" di kartu: jarak lewat gap (juga saat turun baris), area klik minimal 44px */

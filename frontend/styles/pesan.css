@@ -83,6 +83,8 @@
   gap: 8px;
   margin: 8px 0 14px;
 }
+/* 5 foto tetap satu baris; di HP lebih pendek supaya tidak jangkung */
+.h-pesan .galeri-kecil:has(> :nth-child(5)) { grid-template-columns: repeat(5, 1fr); }
 .h-pesan .kecil-foto {
   display: block;
   padding: 0;
@@ -103,6 +105,7 @@
   display: block;
   background: #e8a672;
 }
+@media (max-width: 600px) { .h-pesan .galeri-kecil:has(> :nth-child(5)) img { height: 52px; } }
 @media (prefers-reduced-motion: reduce) {
   .h-pesan .fu, .h-pesan .geser, .h-pesan .kecil-foto { transition: none; }
 }

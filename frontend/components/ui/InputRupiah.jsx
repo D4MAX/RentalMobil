@@ -1,5 +1,5 @@
 "use client";
-// Input nominal rupiah: tampil "1.500.000", yang terkirim (input hidden bernama `name`) tetap "1500000".
+// Input angka ribuan (nominal rupiah, odometer): tampil "1.500.000", yang terkirim (input hidden bernama `name`) tetap "1500000".
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const digit = (s) => String(s ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -7,7 +7,7 @@ const digit = (s) => String(s ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "")
 const dariNilai = (v) => digit(String(v ?? "").split(".")[0]);
 export const formatRibuan = (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-export default function InputRupiah({ name, value, defaultValue, onChange, ...rest }) {
+export default function InputRupiah({ name, value, defaultValue, onChange, min, ...rest }) {
   const [isi, setIsi] = useState(() => dariNilai(defaultValue));
   const d = value !== undefined ? dariNilai(value) : isi;
   const ref = useRef(null);
@@ -22,6 +22,11 @@ export default function InputRupiah({ name, value, defaultValue, onChange, ...re
     el.setSelectionRange(p, p);
     kursor.current = null;
   });
+
+  // atribut min tidak berlaku di type="text", jadi lewat validasi kustom browser
+  useEffect(() => {
+    ref.current.setCustomValidity(min != null && d && Number(d) < min ? `Nilai minimal ${formatRibuan(String(min))}.` : "");
+  }, [min, d]);
 
   // form.reset() tidak menyentuh state React; kembalikan ke nilai awal.
   useEffect(() => {

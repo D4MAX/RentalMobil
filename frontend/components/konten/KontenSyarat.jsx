@@ -54,7 +54,10 @@ export default function KontenSyarat({ base = "" }) {
             Penyedia adalah PT GantengnyaJatim Group. Penyewa adalah pelanggan yang membuat pesanan melalui situs ini.
           </p>
           <h2 id="s2">2. Jenis sewa</h2>
-          <p>Tersedia sewa dengan sopir (tujuan di Malang dan Batu) dan sewa lepas kunci (tanpa batas kilometer).</p>
+          <p>
+            Tersedia sewa dengan sopir dan sewa lepas kunci (tanpa batas kilometer). Untuk sewa dengan sopir, tujuan di
+            luar Malang dan Batu dapat dikenakan biaya tambahan yang dikonfirmasi admin.
+          </p>
           <h2 id="s3">3. Pembayaran</h2>
           <p>
             Pembayaran lewat Midtrans (QRIS dan virtual account) dengan batas waktu 1 jam. Pesanan yang tidak dibayar

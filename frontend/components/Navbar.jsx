@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSesi } from "@/components/sesi/SesiProvider";
+import { X } from "@/components/ui/ikon";
 import { inisial } from "@/lib/format";
 
 // Navbar halaman publik. Menu berubah sesuai akun yang sedang login (dibaca dari SesiProvider).
@@ -13,7 +14,7 @@ const MENU = [
 ];
 
 export default function Navbar({ aktif }) {
-  const { akun, keluar } = useSesi();
+  const { akun, keluar, sesiBerakhir, tutupInfoSesi } = useSesi();
   const pelanggan = akun?.role === "user";
   const menu = pelanggan ? [...MENU, { kunci: "riwayat", label: "Riwayat Pemesanan", href: "/user/riwayat" }] : MENU;
   return (
@@ -62,6 +63,14 @@ export default function Navbar({ aktif }) {
           </div>
         )}
       </div>
+      {sesiBerakhir && (
+        <div className="info-sesi" role="status">
+          Sesi berakhir
+          <button type="button" aria-label="Tutup info sesi berakhir" onClick={tutupInfoSesi}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

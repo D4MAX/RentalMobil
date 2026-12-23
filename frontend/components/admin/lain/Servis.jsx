@@ -245,8 +245,7 @@ export default function Servis() {
       <section className="kartu">
         <h2>Pengingat servis</h2>
         <p className="ket">
-          Odometer terakhir terisi otomatis dari pengembalian (lepas kunci). Untuk sewa dengan sopir, isi odometer saat
-          mencatat servis.
+          Odometer terakhir terisi otomatis dari pengembalian unit dan catatan servis.
         </p>
         <div className="tabel-bungkus">
           <table className="tabel">
@@ -514,15 +513,7 @@ export default function Servis() {
             </div>
             <div>
               <label htmlFor="odo">Odometer (km)</label>
-              <input
-                id="odo"
-                name="km_saat_ini"
-                type="number"
-                min={uPilih?.km_terakhir || 0}
-                step="1"
-                key={idUnit}
-                defaultValue={uPilih?.km_terakhir ?? ""}
-              />
+              <InputRupiah id="odo" name="km_saat_ini" key={idUnit} defaultValue={uPilih?.km_terakhir ?? ""} />
               <p className="hint">
                 {uPilih?.km_terakhir != null
                   ? `Minimal ${km(uPilih.km_terakhir)} (odometer terakhir).`
@@ -595,15 +586,7 @@ export default function Servis() {
                 </div>
                 <div>
                   <label htmlFor="odo2">Odometer (km)</label>
-                  <input
-                    id="odo2"
-                    name="km_saat_ini"
-                    type="number"
-                    min={uSelesai?.km_terakhir || 0}
-                    step="1"
-                    required
-                    defaultValue={uSelesai?.km_terakhir ?? ""}
-                  />
+                  <InputRupiah id="odo2" name="km_saat_ini" required defaultValue={uSelesai?.km_terakhir ?? ""} />
                   {uSelesai?.km_terakhir != null && (
                     <p className="hint">Odometer terakhir {km(uSelesai.km_terakhir)}.</p>
                   )}

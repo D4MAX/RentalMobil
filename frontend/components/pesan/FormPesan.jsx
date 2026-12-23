@@ -12,10 +12,11 @@ import { useKlien } from "@/lib/useKlien";
 import { useSesi } from "@/components/sesi/SesiProvider";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 import Rangka from "@/components/ui/Rangka";
+import Bintang from "@/components/ui/Bintang";
 import Galeri from "./Galeri";
 
 const MALANG_RAYA = ["kota malang", "kabupaten malang", "kota batu"];
-const WA = "https://wa.me/6281234567890";
+const MAKS_TUJUAN = 1000; // sama dengan aturan tujuan di PemesananRequest BE
 const PESAN_409 = {
   TAGIHAN_BELUM_LUNAS: "Anda masih punya tagihan tambahan yang belum lunas. Lunasi dulu sebelum memesan lagi.",
   PESANAN_MENUNGGU_ADA:
@@ -24,17 +25,26 @@ const PESAN_409 = {
 };
 const hurufAwal = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 
-// Bintang rating: terisi = fill, kosong = regular (sama dengan kartu katalog).
-function Bintang({ n }) {
-  const isi = Math.round(n || 0);
-  return [0, 1, 2, 3, 4].map((i) => (
-    <Star key={i} size={24} weight={i < isi ? "fill" : "regular"} aria-hidden="true" />
-  ));
-}
-
 function tglKembali(mulai, durasi) {
   const d = parseInt(durasi, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(mulai) && d >= 1 ? tambahHari(d - 1, mulai) : null;
+}
+
+// Isian form disimpan sementara saat dialihkan ke login (per tab). Tanggal, durasi, dan transmisi ikut di alamat halaman.
+const kunciDraft = (id, jenis) => `draft_pesan_${id}_${jenis}`;
+function hapusDraft(kunci) {
+  try {
+    sessionStorage.removeItem(kunci);
+  } catch {}
+}
+function ambilDraft(kunci) {
+  try {
+    return JSON.parse(sessionStorage.getItem(kunci) || "null");
+  } catch {
+    return null;
+  } finally {
+    hapusDraft(kunci);
+  }
 }
 
 // Halaman pesan satu tipe mobil: detail dari GET /katalog/tipe/{id}, kirim ke POST /pemesanan.
@@ -58,11 +68,13 @@ function IsiFormPesan() {
   const [durasi, setDurasi] = useState(q.get("durasi") || "1");
   const [transmisi, setTransmisi] = useState(q.get("transmisi") || ""); // pilihan pelanggan; kosong = belum memilih
   const [metode, setMetode] = useState("ambil_di_kantor");
+  const [tujuan, setTujuan] = useState("");
+  const [draft, setDraft] = useState(null); // isian sebelum login; jadi nilai awal kolom form
   const [tipe, setTipe] = useState(null);
   const [galatMuat, setGalatMuat] = useState(null);
   const [kota, setKota] = useState(null);
   const [segar, setSegar] = useState(0); // dinaikkan setelah galat ketersediaan supaya pilihan transmisi diperbarui
-  const { sibuk, galat, setGalat, kirim } = useKirim();
+  const { sibuk, galat, kirim } = useKirim();
 
   const klien = useKlien();
   const batas = klien ? { min: tambahHari(0), max: tambahHari(30) } : {};
@@ -104,10 +116,15 @@ function IsiFormPesan() {
       );
   }, [pelanggan]);
 
-  // belum login: arahkan ke login, lalu kembali ke halaman ini dengan pilihan yang sama
+  // kembali dari login: pulihkan isian sekali. Tamu dilewati supaya draft tidak terhapus sebelum login.
   useEffect(() => {
-    if (siap && !akun) router.replace("/masuk?next=" + encodeURIComponent(`/pesan/${id}?${q}`));
-  }, [siap, akun, id, q, router]);
+    const d = pelanggan && ambilDraft(kunciDraft(id, jenis));
+    if (!d) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage dibaca sekali lalu dihapus
+    setDraft(d);
+    setMetode(d.metode);
+    setTujuan(d.tujuan);
+  }, [pelanggan, id, jenis]);
 
   // hanya transmisi lepas kunci yang punya unit pada tanggal terpilih (BE: transmisi_tersedia, peka tanggal) yang bisa
   // dipilih; pilihan yang habis setelah tanggal diganti pindah ke transmisi yang masih ada dan diberi catatan
@@ -141,24 +158,31 @@ function IsiFormPesan() {
   const kembaliKeHasil =
     tgl && durasi ? `/katalog-hasil?${new URLSearchParams({ tgl_mulai: tgl, durasi })}` : "/katalog";
 
+  // ke login, lalu kembali ke halaman ini; pilihan disimpan di alamat dan draft supaya form terisi lagi
+  function keLogin(fd, awalan = "") {
+    try {
+      sessionStorage.setItem(
+        kunciDraft(id, jenis),
+        JSON.stringify({
+          metode,
+          tujuan,
+          jam_serah: fd.get("jam_serah"),
+          lokasi_jemput: fd.get("lokasi_jemput"),
+          catatan: fd.get("catatan"),
+          setuju_syarat: fd.has("setuju_syarat"),
+          setuju_syarat_jaminan: fd.has("setuju_syarat_jaminan"),
+        }),
+      );
+    } catch {}
+    const p = new URLSearchParams({ jenis, tgl_mulai: tgl, durasi });
+    if (jenis === "lepas_kunci") p.set("transmisi", trans);
+    router.push(`/masuk?${awalan}next=` + encodeURIComponent(`/pesan/${id}?${p}`));
+  }
+
   async function onSubmit(e) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    if (jenis === "dengan_sopir" && fd.get("dalam_wilayah") === "tidak") {
-      setGalat(
-        new Error(
-          "Sewa dengan sopir hanya untuk tujuan di Malang dan Batu. Untuk tujuan lain, hubungi admin lewat WhatsApp dulu.",
-        ),
-      );
-      return;
-    }
-    if (!pelanggan) {
-      // simpan pilihan di alamat supaya form terisi lagi setelah login
-      const p = new URLSearchParams({ jenis, tgl_mulai: tgl, durasi });
-      if (jenis === "lepas_kunci") p.set("transmisi", trans);
-      router.push("/masuk?next=" + encodeURIComponent(`/pesan/${id}?${p}`));
-      return;
-    }
+    if (!pelanggan) return keLogin(fd);
     const data = {
       id_tipe: Number(id),
       jenis_sewa: jenis,
@@ -169,7 +193,7 @@ function IsiFormPesan() {
       setuju_syarat: fd.get("setuju_syarat") === "on",
     };
     if (jenis === "dengan_sopir") {
-      data.tujuan = String(fd.get("tujuan")).trim();
+      data.tujuan = tujuan.trim();
       data.lokasi_jemput = String(fd.get("lokasi_jemput")).trim();
     } else {
       data.transmisi = trans;
@@ -181,6 +205,7 @@ function IsiFormPesan() {
       try {
         const res = await api.post("/pemesanan", { json: data });
         const d = res.data;
+        hapusDraft(kunciDraft(id, jenis));
         try {
           sessionStorage.setItem(
             `snap_${d.id}`,
@@ -189,6 +214,8 @@ function IsiFormPesan() {
         } catch {}
         router.push(`/user/pesanan/${d.id}/bayar`);
       } catch (err) {
+        // sesi ternyata habis tepat saat memesan
+        if (err.status === 401 && err.code === "BELUM_LOGIN") return keLogin(fd, "sesi=habis&");
         if (err.status === 409 && PESAN_409[err.code]) err.message = PESAN_409[err.code];
         // pesan dari BE dipakai apa adanya; muat ulang detail agar sisa unit dan transmisi terbaru tampil
         if (["TRANSMISI_TIDAK_TERSEDIA", "UNIT_TIDAK_TERSEDIA"].includes(err.code)) setSegar((n) => n + 1);
@@ -277,7 +304,6 @@ function IsiFormPesan() {
                     </ul>
                   </div>
                 </div>
-                <p className="kecil abu">Hanya untuk tujuan di Malang dan Batu.</p>
               </>
             ) : (
               <p className="kecil abu">
@@ -289,14 +315,15 @@ function IsiFormPesan() {
           {tipe.review?.length ? (
             tipe.review.map((r, i) => (
               <div className="kotak ulasan" key={i}>
-                <div className="bintang" role="img" aria-label={`${r.rating} dari 5`}>
-                  <Bintang n={r.rating} />
-                </div>
-                <p>{r.komentar}</p>
                 <div className="penulis">
                   <span className="avatar">{inisial(r.nama)}</span>
-                  <b>{r.nama}</b> · {tanggal(r.tgl_review, true)}
+                  <div>
+                    <b>{r.nama}</b>
+                    <span className="kecil abu">{tanggal(r.tgl_review, true)}</span>
+                  </div>
                 </div>
+                <Bintang n={r.rating} />
+                {r.komentar && <p>{r.komentar}</p>}
               </div>
             ))
           ) : (
@@ -304,7 +331,13 @@ function IsiFormPesan() {
           )}
         </section>
 
-        <form className="kotak form-umum muncul" onSubmit={onSubmit} aria-label="Form pesan">
+        {/* key: form dipasang ulang saat draft dipulihkan supaya defaultValue dan defaultChecked berlaku */}
+        <form
+          key={draft ? "draft" : "baru"}
+          className="kotak form-umum muncul"
+          onSubmit={onSubmit}
+          aria-label="Form pesan"
+        >
           <h2 style={{ fontSize: "22px" }}>Form Pesan</h2>
           {siap && !pelanggan && (
             <div className="alert info">
@@ -422,6 +455,7 @@ function IsiFormPesan() {
             <input
               id="jam"
               name="jam_serah"
+              defaultValue={draft?.jam_serah}
               type="time"
               required
               min={jamMin}
@@ -440,38 +474,31 @@ function IsiFormPesan() {
           </div>
 
           {jenis === "dengan_sopir" && (
-            <>
-              <div className="field">
-                <label htmlFor="tujuan">
-                  <MapPin size={16} aria-hidden="true" /> Tujuan perjalanan
-                </label>
-                <input
-                  id="tujuan"
-                  name="tujuan"
-                  type="text"
-                  maxLength={1000}
-                  required
-                  placeholder="Batu, Malang kota"
-                  {...tandai(galat, "tujuan")}
-                />
-                <p className="hint">Boleh lebih dari satu, pisahkan dengan koma.</p>
-                <GalatKolom galat={galat} nama="tujuan" />
-              </div>
-              <div className="field">
-                <label htmlFor="wilayah">Semua tujuan di Malang dan Batu?</label>
-                <select id="wilayah" name="dalam_wilayah" required>
-                  <option value="ya">Ya</option>
-                  <option value="tidak">Tidak</option>
-                </select>
-                <p className="hint">
-                  Jika tidak, hubungi admin lewat{" "}
-                  <a className="tautan" href={WA}>
-                    WhatsApp
-                  </a>
-                  .
-                </p>
-              </div>
-            </>
+            <div className="field">
+              <label htmlFor="tujuan">
+                <MapPin size={16} aria-hidden="true" /> Tujuan perjalanan
+              </label>
+              <textarea
+                id="tujuan"
+                name="tujuan"
+                maxLength={MAKS_TUJUAN}
+                required
+                value={tujuan}
+                onChange={(e) => setTujuan(e.target.value)}
+                placeholder="Batu, Malang kota"
+                {...tandai(galat, "tujuan")}
+              />
+              <p className="hint hint-hitung">
+                <span>Boleh lebih dari satu, pisahkan dengan koma.</span>
+                <span>
+                  {tujuan.length}/{MAKS_TUJUAN}
+                </span>
+              </p>
+              <p className="hint">
+                Tujuan di luar Malang dan Batu dapat dikenakan biaya tambahan yang dikonfirmasi admin.
+              </p>
+              <GalatKolom galat={galat} nama="tujuan" />
+            </div>
           )}
 
           {(jenis === "dengan_sopir" || metode === "diantar") && (
@@ -483,6 +510,7 @@ function IsiFormPesan() {
               <input
                 id="lokasi"
                 name="lokasi_jemput"
+                defaultValue={draft?.lokasi_jemput}
                 type="text"
                 maxLength={255}
                 required
@@ -508,7 +536,7 @@ function IsiFormPesan() {
                     (khusus penyewa domisili luar kota).
                   </li>
                 </ol>
-                {kota !== null ? (
+                {pelanggan && kota !== null ? (
                   <p className="kecil abu">
                     Point {malang ? "d" : "e"} berlaku karena domisili profil Anda: <b>{kota || "-"}</b>.{" "}
                     <Link className="tautan" href="/user/profil">
@@ -524,7 +552,13 @@ function IsiFormPesan() {
                 )}
               </div>
               <div className="cek">
-                <input type="checkbox" id="setuju-jaminan" name="setuju_syarat_jaminan" required />
+                <input
+                  type="checkbox"
+                  id="setuju-jaminan"
+                  name="setuju_syarat_jaminan"
+                  defaultChecked={draft?.setuju_syarat_jaminan}
+                  required
+                />
                 <label htmlFor="setuju-jaminan">Saya sanggup memenuhi syarat jaminan di atas.</label>
               </div>
             </>
@@ -532,10 +566,10 @@ function IsiFormPesan() {
 
           <div className="field">
             <label htmlFor="catatan">Catatan (opsional)</label>
-            <textarea id="catatan" name="catatan" maxLength={300} />
+            <textarea id="catatan" name="catatan" maxLength={300} defaultValue={draft?.catatan} />
           </div>
           <div className="cek">
-            <input type="checkbox" id="setuju-sk" name="setuju_syarat" required />
+            <input type="checkbox" id="setuju-sk" name="setuju_syarat" defaultChecked={draft?.setuju_syarat} required />
             <label htmlFor="setuju-sk">
               Saya menyetujui{" "}
               <Link className="tautan" href="/syarat" target="_blank" rel="noopener">
@@ -566,6 +600,11 @@ function IsiFormPesan() {
             <button className="btn blok" type="submit" disabled={sibuk || habis || !tarif}>
               {sibuk ? "Membuat pesanan..." : "Buat Pesanan"}
             </button>
+            {siap && !akun && (
+              <p className="hint" style={{ marginTop: "8px" }}>
+                Masuk dulu untuk membuat pesanan.
+              </p>
+            )}
             <p className="hint kecil abu" style={{ marginTop: "8px" }}>
               Metode pembayaran dipilih di jendela pembayaran Midtrans.
             </p>

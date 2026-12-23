@@ -34,9 +34,6 @@ export default function FormDaftar() {
 
   return (
     <form className="form-umum" onSubmit={onSubmit}>
-      <p className="pengantar">
-        Akun dibuat setelah Anda mengklik tautan verifikasi yang kami kirim ke email. Tautan berlaku 10 menit.
-      </p>
       <AlertGalat galat={galat} />
       <div className="field">
         <label htmlFor="nama">Nama lengkap</label>
@@ -51,49 +48,55 @@ export default function FormDaftar() {
         />
         <GalatKolom galat={galat} nama="nama" />
       </div>
-      <div className="field">
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" {...tandai(galat, "email")} />
-        <GalatKolom galat={galat} nama="email" />
-        {/* 422 errors.email: mis. pendaftaran dengan email ini masih menunggu verifikasi */}
-        {galat?.errors?.email && (
-          <p className="hint">
-            <Link className="tautan" href={`/cek-email?email=${encodeURIComponent(email)}&dari=masuk`}>
-              Kirim ulang email verifikasi
-            </Link>
-          </p>
-        )}
+      <div className="kolom-akun">
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" required autoComplete="email" {...tandai(galat, "email")} />
+          <GalatKolom galat={galat} nama="email" />
+          {/* 422 errors.email: mis. pendaftaran dengan email ini masih menunggu verifikasi */}
+          {galat?.errors?.email && (
+            <p className="hint">
+              <Link className="tautan" href={`/cek-email?email=${encodeURIComponent(email)}&dari=masuk`}>
+                Kirim ulang email verifikasi
+              </Link>
+            </p>
+          )}
+        </div>
+        <div className="field">
+          <label htmlFor="wa">Nomor WhatsApp</label>
+          <input
+            id="wa"
+            name="no_hp"
+            type="tel"
+            required
+            autoComplete="tel"
+            pattern="(08|\+62)[0-9]{8,13}"
+            title="Nomor Indonesia, diawali 08 atau +62"
+            placeholder="08xxxxxxxxxx"
+            {...tandai(galat, "no_hp")}
+          />
+          <GalatKolom galat={galat} nama="no_hp" />
+        </div>
       </div>
-      <div className="field">
-        <label htmlFor="wa">Nomor WhatsApp</label>
-        <input
-          id="wa"
-          name="no_hp"
-          type="tel"
-          required
-          autoComplete="tel"
-          pattern="(08|\+62)[0-9]{8,13}"
-          title="Nomor Indonesia, diawali 08 atau +62"
-          placeholder="08xxxxxxxxxx"
-          {...tandai(galat, "no_hp")}
+      <div className="kolom-akun">
+        <FieldDomisili galat={galat} />
+      </div>
+      <div className="kolom-akun">
+        <FieldSandi
+          id="sandi"
+          nama="password"
+          label="Kata sandi"
+          hint="Minimal 8 karakter dan ada angka."
+          galat={galat}
         />
-        <GalatKolom galat={galat} nama="no_hp" />
+        <FieldSandi
+          id="sandi2"
+          nama="password_confirmation"
+          label="Konfirmasi kata sandi"
+          hint="Harus sama dengan kata sandi di atas."
+          galat={galat}
+        />
       </div>
-      <FieldDomisili galat={galat} />
-      <FieldSandi
-        id="sandi"
-        nama="password"
-        label="Kata sandi"
-        hint="Minimal 8 karakter dan ada angka."
-        galat={galat}
-      />
-      <FieldSandi
-        id="sandi2"
-        nama="password_confirmation"
-        label="Konfirmasi kata sandi"
-        hint="Harus sama dengan kata sandi di atas."
-        galat={galat}
-      />
       <button className="btn blok" type="submit" disabled={sibuk}>
         {sibuk && <CircleNotch className="ikon-putar" size={18} weight="bold" aria-hidden="true" />}
         {sibuk ? "Mendaftar..." : "Daftar"}

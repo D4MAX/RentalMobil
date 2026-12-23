@@ -148,6 +148,12 @@
 
 /* rating pada ulasan dan tabel spesifikasi */
 .h-pesan .ulasan .bintang { display: flex; gap: 3px; letter-spacing: 0; }
+/* urutan kartu ulasan: penulis, bintang, komentar */
+.h-pesan .ulasan { display: grid; gap: 14px; padding: 24px; }
+.h-pesan .ulasan + .ulasan { margin-top: 20px; }
+.h-pesan .ulasan .penulis { margin: 0; gap: 12px; }
+.h-pesan .ulasan .penulis b, .h-pesan .ulasan .penulis .kecil { display: block; }
+.h-pesan .ulasan p { margin: 0; overflow-wrap: anywhere; }
 .h-pesan .rating-ada svg { color: #f2a900; }
 
 /* ===== Form pemesanan: keadaan memuat setinggi layar supaya footer tidak terdorong saat data datang ===== */
@@ -577,7 +583,9 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 /* bagian Foto form tipe: sub-bagian thumbnail dan galeri dipisah garis; tombol tidak berdempet */
 .h-admin .sub-foto + .sub-foto { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e3ddd4; }
 .h-admin .daftar-foto { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 16px; }
+.h-admin .foto-lama { max-width: 120px; }
 .h-admin .foto-lama .btn { min-height: 36px; }
+.h-admin .foto-baru { width: 120px; height: 80px; padding: 8px; overflow: hidden; overflow-wrap: anywhere; border: 1px dashed #b9a48f; border-radius: 6px; background: #fdf8f2; }
 
 /* saringan status di dalam kartu tabel (laporan): tanpa kotak sendiri */
 .h-admin .saring.dalam { padding: 0; margin: 4px 0 16px; }
@@ -678,17 +686,12 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 .h-umum .kartu-akun .pengantar { margin: 0 0 20px; text-align: center; text-wrap: balance; color: #6b6259; }
 .h-umum .kartu-akun .pengantar b { color: #2b1a10; }
 .h-umum .kartu-akun .tautan-akun { margin: 12px 0 0; text-align: center; }
-.h-umum .kartu-akun .tautan-akun .tautan, .h-umum .bantuan-akun .tautan { display: inline-flex; align-items: center; min-height: 44px; }
+.h-umum .kartu-akun .tautan-akun.rapat { margin-top: 0; }
+.h-umum .kartu-akun .tautan-akun .tautan { display: inline-flex; align-items: center; min-height: 44px; }
 .h-umum .kartu-akun .form-umum input:focus-visible { outline: 2px solid #b9571a; outline-offset: 1px; }
 .h-umum .kartu-akun .batas-kirim { margin: 8px 0 0; text-align: center; }
 .h-umum .kirim-ulang-singkat { margin-bottom: 20px; }
 .h-umum .kartu-akun .form-umum p:has(> .btn.blok) { margin: 0 0 12px; }
-
-/* blok bantuan di bawah galat login */
-.h-umum .bantuan-akun { margin-bottom: 20px; padding: 2px 14px; border: 1px solid #e6d3c3; border-radius: 10px; background: #fffaf5; font-size: 13px; }
-.h-umum .bantuan-akun p { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; line-height: 1.4; }
-.h-umum .bantuan-akun p + p { border-top: 1px solid #e6d3c3; }
-.h-umum .bantuan-akun .tautan { flex: none; }
 
 /* ikon dan teks status: cek email, memeriksa, berhasil, gagal */
 .h-umum .ikon-akun { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; background: #fdf0e6; color: #b9571a; }
@@ -707,3 +710,28 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 /* indikator proses: memakai keyframes yang sama dengan unggah thumbnail admin */
 .h-umum .ikon-putar { flex: none; animation: thumb-putar .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .h-umum .ikon-putar { animation-duration: 3s; } }
+
+/* kartu akun lebih lebar di desktop; form daftar dua kolom. HP tidak berubah. */
+@media (min-width: 768px) {
+  .h-umum .wrap.wrap-form { max-width: 636px; padding-left: 18px; padding-right: 18px; }
+  .h-umum .kartu-akun { max-width: 600px; padding: 32px 36px; }
+  .h-umum .kolom-akun { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .h-umum .kolom-akun > .field { min-width: 0; }
+}
+
+/* ===== Tabel Pemeriksaan Kondisi (pengembalian): isian dan galat tidak bertumpuk, kolom Keterangan dan Foto lapang ===== */
+.h-admin .tabel .hint { margin: 6px 0 0; }
+.h-admin .tabel-periksa th:nth-child(2) { min-width: 130px; }
+.h-admin .tabel-periksa th:nth-child(3) { min-width: 160px; }
+.h-admin .tabel-periksa th:nth-child(4) { min-width: 260px; width: 32%; }
+.h-admin .tabel-periksa th:nth-child(5) { min-width: 220px; width: 26%; }
+.h-admin .tabel-periksa input[type="file"] { margin: 0; padding: 6px; color: transparent; }
+.h-admin .nama-berkas { display: block; margin-top: 6px; font-size: 13px; color: #6b6259; overflow-wrap: anywhere; }
+
+/* tujuan perjalanan: teks bebas sampai 1000 karakter, baris baru dari pelanggan dipertahankan */
+.teks-tujuan { white-space: pre-line; overflow-wrap: anywhere; }
+.h-umum .form-umum .hint-hitung { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+
+/* info "Sesi berakhir" di halaman umum: menggantung di bawah navbar, tidak menggeser isi halaman */
+.h-umum .info-sesi { position: absolute; top: calc(100% + 8px); right: 6vw; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 14px; border: 1px solid #bcd6f1; border-radius: 10px; background: #e4effb; color: #1d5fb4; font-size: 13px; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
+.h-umum .info-sesi button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }

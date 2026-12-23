@@ -5,6 +5,7 @@ import { ClipboardText } from "@/components/ui/ikon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { namaTipe, tanggal } from "@/lib/format";
+import { SEGARKAN_TIAP } from "@/lib/labelAdmin";
 import { st, STATUS } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
@@ -41,6 +42,7 @@ export default function DaftarPesanan() {
   const { data, galat, awal } = useMuat(
     async () => await api.get("/admin/pemesanan", { query: { status, q: cari, page, per_page: 15 } }),
     [status, cari, page],
+    { tiap: SEGARKAN_TIAP },
   );
   const alamat = (ubah) => {
     const x = new URLSearchParams(q);
@@ -130,8 +132,16 @@ function Tabel({ res, status, alamat }) {
             {res.data.map((p) => (
               <tr key={p.id}>
                 <td>{tanggal(p.tgl_mulai, true)}</td>
-                <td className="tebal">{p.nomor}</td>
-                <td>{p.pelanggan.nama}</td>
+                <td className="tebal">
+                  <Link className="tautan" href={`/admin/pesanan/${p.id}`}>
+                    {p.nomor}
+                  </Link>
+                </td>
+                <td>
+                  <Link className="tautan" href={`/admin/pesanan/${p.id}`}>
+                    {p.pelanggan.nama}
+                  </Link>
+                </td>
                 <td>
                   {namaTipe(p.tipe)}
                   {p.plat_nomor && (
@@ -184,7 +194,7 @@ function Tabel({ res, status, alamat }) {
         </div>
       )}
       <p className="kecil abu" style={{ margin: "12px 0 0" }}>
-        Tombol di kolom terakhir menyesuaikan status pesanan. Detail lengkap ada di halaman detail pesanan.
+        Tombol di kolom terakhir menyesuaikan status pesanan. Klik nomor pesanan atau nama pelanggan untuk membuka detail.
       </p>
     </section>
   );

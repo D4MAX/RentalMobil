@@ -1,4 +1,8 @@
 // Label isian admin (serah terima, pengembalian, jaminan).
+
+/** Jeda penyegaran otomatis daftar pesanan, detail pesanan, dan dashboard admin (ms). */
+export const SEGARKAN_TIAP = 15000;
+
 export const METODE_ADMIN = {
   qris: "QRIS",
   bank_transfer: "Virtual account",

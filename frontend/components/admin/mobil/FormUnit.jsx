@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
+import InputRupiah from "@/components/ui/InputRupiah";
 import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
 import Modal from "@/components/Modal";
 import TawarPulihkan, { bukaKonfirmasiSimpan } from "./TawarPulihkan";
@@ -187,7 +188,7 @@ export default function FormUnit() {
             <div>
               <label htmlFor="odo">Odometer</label>
               <div className="isi-satuan">
-                <input id="odo" name="km_terakhir" type="number" min="0" step="1" defaultValue={u?.km_terakhir ?? ""} />
+                <InputRupiah id="odo" name="km_terakhir" defaultValue={u?.km_terakhir ?? ""} />
                 <span className="satuan" aria-hidden="true">
                   km
                 </span>

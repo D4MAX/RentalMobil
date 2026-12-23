@@ -19,7 +19,7 @@ export const STATUS_UNIT = {
   dalam_servis: "Dalam servis",
   tidak_tersedia: "Tidak tersedia",
 };
-export const BAHAN_BAKAR = { bensin: "Bensin", diesel: "Diesel", listrik: "Listrik" };
+export const BAHAN_BAKAR = { bensin: "Bensin", diesel: "Diesel" };
 const OK = { tipe: "Tipe tersimpan. Katalog sudah diperbarui." };
 
 const harga = (n) => (n ? rupiah(n) : "-");

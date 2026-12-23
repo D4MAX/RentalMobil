@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { MAKS_FOTO_GALERI } from "@/lib/fotoMobil";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
@@ -20,7 +21,7 @@ const TARIF = ["harga_sopir_per_hari", "harga_lepas_kunci_manual", "harga_lepas_
 const JENIS_THUMB = ["image/jpeg", "image/png", "image/webp"];
 const MAKS_THUMB = 2 * 1024 * 1024;
 
-// Tambah/ubah tipe: POST /admin/tipe atau POST /admin/tipe/{id} (multipart foto[] galeri maks 3), DELETE /admin/tipe/{id}/foto/{id_foto}.
+// Tambah/ubah tipe: POST /admin/tipe atau POST /admin/tipe/{id} (multipart foto[] galeri maks MAKS_FOTO_GALERI), DELETE /admin/tipe/{id}/foto/{id_foto}.
 // Thumbnail katalog terpisah dari galeri: POST/DELETE /admin/tipe/{id}/thumbnail (hanya untuk tipe yang sudah tersimpan).
 export default function FormTipe() {
   const { id: idParam } = useParams();
@@ -33,6 +34,8 @@ export default function FormTipe() {
     awal,
   } = useMuat(async () => (id ? (await api.get(`/admin/tipe/${encodeURIComponent(id)}`)).data : null), [id]);
   const [fotoLama, setFotoLama] = useState(null);
+  const [fotoBaru, setFotoBaru] = useState([]); // File yang dipilih, baru terunggah saat tipe disimpan
+  const inputFoto = useRef(null);
   const [hapusSibuk, setHapusSibuk] = useState(null);
   const [thumbBaru, setThumbBaru] = useState(); // undefined = pakai data muat, null = sudah dihapus
   const [thumbSibuk, setThumbSibuk] = useState(false);
@@ -49,7 +52,8 @@ export default function FormTipe() {
   if (galatMuat)
     return <div className="alert galat">{galatMuat.status === 404 ? "Tipe tidak ditemukan." : galatMuat.message}</div>;
   const foto = fotoLama ?? t?.foto ?? [];
-  const sisa = 3 - foto.length;
+  const jumlahFoto = foto.length + fotoBaru.length;
+  const sisa = Math.max(MAKS_FOTO_GALERI - jumlahFoto, 0);
   const thumbnail = thumbBaru === undefined ? t?.thumbnail : thumbBaru;
 
   // berkas dipilih langsung diunggah (POST thumbnail); format dan ukuran dicek dulu, 422 dari errors.thumbnail
@@ -84,6 +88,20 @@ export default function FormTipe() {
     });
   }
 
+  function pilihFoto(e) {
+    const berkas = Array.from(e.target.files);
+    e.target.value = ""; // berkas yang sama bisa dipilih lagi
+    if (!berkas.length) return;
+    setFotoBaru([...fotoBaru, ...berkas.slice(0, sisa)]);
+    const pesan = `Galeri maksimal ${MAKS_FOTO_GALERI} foto, jadi hanya ${sisa} foto pertama yang ditambahkan.`;
+    setGalat(berkas.length > sisa ? new ApiError(422, { message: pesan, errors: { foto: [pesan] } }) : null);
+  }
+
+  function batalFoto(i) {
+    setFotoBaru(fotoBaru.filter((_, j) => j !== i));
+    setGalat(null); // galat foto.N dari BE memakai urutan lama
+  }
+
   async function hapusFoto(f) {
     setHapusSibuk(f.id);
     try {
@@ -116,28 +134,15 @@ export default function FormTipe() {
       );
       return;
     }
-    for (let i = 1; i <= 3; i++) {
-      const inp = form.elements[`foto-${i}`];
-      if (inp && !inp.disabled && inp.files[0]) fd.append("foto[]", inp.files[0]);
-    }
+    for (const f of fotoBaru) fd.append("foto[]", f);
     await kirim(async () => {
       await api.post(id ? `/admin/tipe/${id}` : "/admin/tipe", { form: fd });
       form0.reset();
+      setFotoBaru([]);
+      setFotoLama(null);
       router.push("/admin/kelola-mobil?ok=tipe");
     });
   }
-
-  const g = galat?.errors
-    ? {
-        ...galat,
-        errors: {
-          ...galat.errors,
-          "foto-1": galat.errors["foto.0"] || galat.errors.foto,
-          "foto-2": galat.errors["foto.1"],
-          "foto-3": galat.errors["foto.2"],
-        },
-      }
-    : galat;
 
   return (
     <>
@@ -154,7 +159,7 @@ export default function FormTipe() {
         <p className="ket-wajib">
           <span aria-hidden="true">*</span> wajib diisi
         </p>
-        <AlertGalat galat={g} />
+        <AlertGalat galat={galat} />
         <TawarPulihkan galat={galat} jenis="tipe" />
         <section className="kartu">
           <h2 className="judul-bagian">
@@ -173,7 +178,7 @@ export default function FormTipe() {
                 placeholder="Innova Reborn"
                 defaultValue={t?.nama}
               />
-              <GalatKolom galat={g} nama="nama" />
+              <GalatKolom galat={galat} nama="nama" />
             </div>
             <div>
               <label htmlFor="merk">Merk</label>
@@ -186,7 +191,7 @@ export default function FormTipe() {
                 placeholder="Toyota"
                 defaultValue={t?.merk}
               />
-              <GalatKolom galat={g} nama="merk" />
+              <GalatKolom galat={galat} nama="merk" />
             </div>
             <div>
               <label htmlFor="tahun">Tahun</label>
@@ -201,19 +206,18 @@ export default function FormTipe() {
                 placeholder="2022"
                 defaultValue={t?.tahun}
               />
-              <GalatKolom galat={g} nama="tahun" />
+              <GalatKolom galat={galat} nama="tahun" />
             </div>
             <div>
               <label htmlFor="kursi">Jumlah kursi</label>
               <input id="kursi" name="kursi" type="number" min="1" max="60" required defaultValue={t?.kursi} />
-              <GalatKolom galat={g} nama="kursi" />
+              <GalatKolom galat={galat} nama="kursi" />
             </div>
             <div>
               <label htmlFor="bbm">Bahan bakar</label>
               <select id="bbm" name="bahan_bakar" required defaultValue={t?.bahan_bakar || "bensin"}>
                 <option value="bensin">Bensin</option>
                 <option value="diesel">Diesel</option>
-                <option value="listrik">Listrik</option>
               </select>
             </div>
           </div>
@@ -224,9 +228,9 @@ export default function FormTipe() {
             Tarif per hari
           </h2>
           <div className="kolom-3">
-            <Tarif id="t1" nama="harga_sopir_per_hari" label="Dengan sopir (Rp)" t={t} g={g} />
-            <Tarif id="t2" nama="harga_lepas_kunci_manual" label="Lepas kunci manual (Rp)" t={t} g={g} />
-            <Tarif id="t3" nama="harga_lepas_kunci_matic" label="Lepas kunci matic (Rp)" t={t} g={g} />
+            <Tarif id="t1" nama="harga_sopir_per_hari" label="Dengan sopir (Rp)" t={t} g={galat} />
+            <Tarif id="t2" nama="harga_lepas_kunci_manual" label="Lepas kunci manual (Rp)" t={t} g={galat} />
+            <Tarif id="t3" nama="harga_lepas_kunci_matic" label="Lepas kunci matic (Rp)" t={t} g={galat} />
           </div>
           <p className="hint">
             Isi minimal satu. Kosongkan tarif untuk jenis sewa atau transmisi yang tidak ditawarkan.
@@ -296,34 +300,56 @@ export default function FormTipe() {
             <GalatKolom galat={galatThumb && { errors: { thumbnail: galatThumb } }} nama="thumbnail" />
           </div>
           <div className="sub-foto">
-            <h3 className="judul-bagian">Galeri foto</h3>
+            <h3 className="judul-bagian">
+              Galeri foto{" "}
+              <span className="abu" role="status" aria-label={`${jumlahFoto} dari ${MAKS_FOTO_GALERI} foto`}>
+                {jumlahFoto}/{MAKS_FOTO_GALERI}
+              </span>
+            </h3>
             <p className="ket">
-              Sampai 3 foto, format jpg atau png saja, maksimal 2 MB per foto. Tampil di galeri halaman detail.{" "}
-              {sisa > 0 ? `Bisa menambah ${sisa} foto lagi.` : "Sudah 3 foto. Hapus foto lama untuk menggantinya."}
+              Sampai {MAKS_FOTO_GALERI} foto, format jpg atau png saja, maksimal 2 MB per foto. Tampil di galeri halaman detail.{" "}
+              {sisa > 0
+                ? `Bisa menambah ${sisa} foto lagi.`
+                : `Sudah ${MAKS_FOTO_GALERI} foto. Hapus salah satu untuk menggantinya.`}
             </p>
             <div className="daftar-foto">
-              {foto.length ? (
-                foto.map((f) => (
-                  <div className="foto-lama" key={f.id}>
-                    <img className="thumb" src={f.url} alt="Foto galeri" />
-                    <button className="btn garis sm" type="button" onClick={() => hapusFoto(f)} disabled={!!hapusSibuk}>
-                      {hapusSibuk === f.id ? "..." : "Hapus"}
-                    </button>
-                  </div>
-                ))
-              ) : (
+              {foto.map((f) => (
+                <div className="foto-lama" key={f.id}>
+                  <img className="thumb" src={f.url} alt="Foto galeri" />
+                  <button className="btn garis sm" type="button" onClick={() => hapusFoto(f)} disabled={!!hapusSibuk}>
+                    {hapusSibuk === f.id ? "..." : "Hapus"}
+                  </button>
+                </div>
+              ))}
+              {fotoBaru.map((f, i) => (
+                <div className="foto-lama" key={i}>
+                  <span className="foto-baru kecil">Baru: {f.name}</span>
+                  <button
+                    className="btn garis sm"
+                    type="button"
+                    aria-label={`Batal menambah ${f.name}`}
+                    onClick={() => batalFoto(i)}
+                    disabled={sibuk}
+                  >
+                    Batal
+                  </button>
+                  <GalatKolom galat={galat} nama={`foto.${i}`} />
+                </div>
+              ))}
+              {jumlahFoto === 0 && (
                 <p className="abu kecil">Belum ada foto galeri. Halaman detail memakai gambar bawaan.</p>
               )}
             </div>
-            <div className="kolom-3">
-              {[1, 2, 3].slice(0, Math.max(sisa, 0)).map((i) => (
-                <div key={i}>
-                  <label htmlFor={`f${i}`}>Foto baru {i}</label>
-                  <input id={`f${i}`} name={`foto-${i}`} type="file" accept="image/jpeg,image/png" />
-                  <GalatKolom galat={g} nama={`foto-${i}`} />
-                </div>
-              ))}
-            </div>
+            <GalatKolom galat={galat} nama="foto" />
+            <button
+              className="btn garis sm"
+              type="button"
+              onClick={() => inputFoto.current?.click()}
+              disabled={sisa === 0 || sibuk}
+            >
+              <Plus size={16} aria-hidden="true" /> Tambah foto
+            </button>
+            <input ref={inputFoto} type="file" accept="image/jpeg,image/png" multiple hidden onChange={pilihFoto} />
           </div>
         </section>
         <div className="baris bilah-aksi">

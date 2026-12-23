@@ -152,7 +152,7 @@
 .h-admin .tahap i.on { background: #dc6e27; }
 .h-admin .data-baris { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
 .h-admin .data-baris dt { color: #6b6259; }
-.h-admin .data-baris dd { margin: 0; font-weight: 500; }
+.h-admin .data-baris dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 .h-admin .plat { display: inline-block; padding: 1px 12px; border: 2px solid #1f1a16; border-radius: 6px; font-weight: 700; letter-spacing: 0.1em; background: #fff; }
 .h-admin .aksi { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .h-admin .timeline { list-style: none; padding: 0; margin: 0; }

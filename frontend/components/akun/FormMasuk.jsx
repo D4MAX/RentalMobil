@@ -51,23 +51,6 @@ export default function FormMasuk() {
       )}
       <AlertGalat galat={galat} />
       {galat?.code === "EMAIL_BELUM_TERVERIFIKASI" && <KirimUlangSingkat email={emailTerakhir} />}
-      {/* Pendaftar yang belum verifikasi juga dijawab 401; teks netral, tidak menyiratkan email terdaftar */}
-      {galat?.code === "KREDENSIAL_SALAH" && (
-        <div className="bantuan-akun">
-          <p>
-            <span>Belum punya akun?</span>
-            <Link className="tautan" href="/daftar">
-              Daftar
-            </Link>
-          </p>
-          <p>
-            <span>Belum menerima email verifikasi?</span>
-            <Link className="tautan" href={`/cek-email?email=${encodeURIComponent(emailTerakhir)}&dari=masuk`}>
-              Kirim ulang
-            </Link>
-          </p>
-        </div>
-      )}
       <div className="field">
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" required autoComplete="email" {...tandai(galat, "email")} />
@@ -93,15 +76,19 @@ export default function FormMasuk() {
         {sibuk && <CircleNotch className="ikon-putar" size={18} weight="bold" aria-hidden="true" />}
         {sibuk ? "Masuk..." : "Login"}
       </button>
-      {/* saat kredensial salah, tautan daftar sudah ada di blok bantuan */}
-      {galat?.code !== "KREDENSIAL_SALAH" && (
-        <p className="tautan-akun">
-          Belum punya akun?{" "}
-          <Link className="tautan" href="/daftar">
-            Daftar
-          </Link>
-        </p>
-      )}
+      <p className="tautan-akun">
+        Belum punya akun?{" "}
+        <Link className="tautan" href="/daftar">
+          Daftar
+        </Link>
+      </p>
+      {/* Pendaftar yang belum verifikasi dijawab 401 seperti email tak terdaftar, jadi tautan ini selalu tampil */}
+      <p className="tautan-akun rapat">
+        Belum menerima email verifikasi?{" "}
+        <Link className="tautan" href={`/cek-email?email=${encodeURIComponent(emailTerakhir)}&dari=masuk`}>
+          Kirim ulang
+        </Link>
+      </p>
     </form>
   );
 }

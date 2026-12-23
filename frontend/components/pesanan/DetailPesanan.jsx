@@ -11,6 +11,7 @@ import { METODE, rentang, STATUS_BAYAR, WAJIB_REKENING } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
+import Bintang from "@/components/ui/Bintang";
 import Rangka from "@/components/ui/Rangka";
 import Modal from "@/components/Modal";
 import Plat from "@/components/Plat";
@@ -182,6 +183,14 @@ export default function DetailPesanan() {
       <div className="kotak">
         <Tindakan d={d} onSelesai={selesaiPerpanjang} />
       </div>
+      {d.review && (
+        <div className="kotak nilai-sudah" style={{ marginTop: "20px" }}>
+          <h3>Ulasan Anda</h3>
+          <Bintang n={d.review.rating} />
+          {d.review.komentar && <p className="ulasan-teks">{d.review.komentar}</p>}
+          <p className="kecil abu">{tanggal(d.review.tgl_review, true)}</p>
+        </div>
+      )}
       <div className="grid grid-2" style={{ marginTop: "20px" }}>
         <div className="grid" style={{ alignContent: "start" }}>
           <div className="kotak">
@@ -232,8 +241,8 @@ export default function DetailPesanan() {
               )}
               {d.tujuan && (
                 <>
-                  <dt>Tujuan</dt>
-                  <dd>{d.tujuan}</dd>
+                  <dt>Tujuan perjalanan</dt>
+                  <dd className="teks-tujuan">{d.tujuan}</dd>
                 </>
               )}
               {d.plat_nomor && (

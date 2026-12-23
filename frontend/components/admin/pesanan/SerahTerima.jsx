@@ -8,7 +8,8 @@ import { namaTipe, rupiah, tanggal } from "@/lib/format";
 import { bersihkanForm, DOMISILI, galatKeNamaIsian } from "@/lib/labelAdmin";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
-import { AlertGalat, GalatKolom } from "@/components/ui/Galat";
+import InputRupiah from "@/components/ui/InputRupiah";
+import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 
 const FOTO = "image/jpeg,image/png";
 
@@ -28,6 +29,7 @@ export default function SerahTerima() {
     return { d: d.data, unit: u.data.unit || [] };
   }, [id]);
   const [domisili, setDomisili] = useState(null);
+  const [idUnit, setIdUnit] = useState("");
   const { sibuk, galat, kirim } = useKirim();
 
   useEffect(() => {
@@ -92,12 +94,17 @@ export default function SerahTerima() {
             <Info label="Tanggal kembali" isi={`${tanggal(d.tgl_kembali, true)}, 23.59`} />
             <Info label="Domisili pesanan" isi={DOMISILI[d.domisili] || "-"} />
           </div>
+          {!lk && (
+            <div className="teks-tujuan jarak">
+              <Info label="Tujuan perjalanan" isi={d.tujuan || "-"} />
+            </div>
+          )}
         </section>
         <section className="kartu">
           <h2>Unit yang Diserahkan</h2>
           <p className="ket">Daftar hanya berisi unit tipe ini yang kosong pada tanggal sewa.</p>
           <label htmlFor="plat">Plat nomor</label>
-          <select id="plat" name="id_kendaraan" required defaultValue="">
+          <select id="plat" name="id_kendaraan" required value={idUnit} onChange={(e) => setIdUnit(e.target.value)}>
             <option value="">Pilih unit</option>
             {unit.map((u) => (
               <option key={u.id} value={u.id}>
@@ -171,6 +178,21 @@ export default function SerahTerima() {
         <section className="kartu">
           <h2>Kondisi Awal Unit</h2>
           <div className="kolom-3">
+            {!lk && (
+              <div>
+                <label htmlFor="odo-awal">Odometer awal (km)</label>
+                <InputRupiah
+                  id="odo-awal"
+                  name="odometer_awal"
+                  required
+                  key={idUnit}
+                  defaultValue={unit.find((u) => String(u.id) === idUnit)?.km_terakhir ?? ""}
+                  {...tandai(g, "odometer_awal")}
+                />
+                <p className="hint">Terisi dari km terakhir unit. Ubah bila berbeda dengan angka di mobil.</p>
+                <GalatKolom galat={g} nama="odometer_awal" />
+              </div>
+            )}
             <div>
               <label htmlFor="bbm">BBM awal</label>
               <select id="bbm" name="bbm_awal" required={lk}>

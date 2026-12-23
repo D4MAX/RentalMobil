@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { barisSewa, namaTipe, rupiah, tanggal, tanggalJam } from "@/lib/format";
-import { BAGIAN, BBM, DOMISILI, JAMINAN, METODE_ADMIN, TAMBAHAN, waLink } from "@/lib/labelAdmin";
+import { BAGIAN, BBM, DOMISILI, JAMINAN, METODE_ADMIN, SEGARKAN_TIAP, TAMBAHAN, waLink } from "@/lib/labelAdmin";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
@@ -40,7 +40,10 @@ export default function DetailPesananAdmin() {
     galat,
     awal,
     muatUlang,
-  } = useMuat(async () => (await api.get(`/admin/pemesanan/${encodeURIComponent(id)}`)).data, [id]);
+    ganti,
+  } = useMuat(async () => (await api.get(`/admin/pemesanan/${encodeURIComponent(id)}`)).data, [id], {
+    tiap: SEGARKAN_TIAP,
+  });
   // Next.js menyimpan halaman yang pernah dibuka (state ikut tersimpan), jadi pesan dicatat bersama alamatnya.
   const alamat = q.toString();
   const [pesanAksi, setPesanAksi] = useState(null);
@@ -122,6 +125,12 @@ export default function DetailPesananAdmin() {
               baris={[
                 ["Tipe", `${namaTipe(d.tipe)}${d.transmisi ? ` (${d.transmisi})` : ""}`],
                 ["Jenis sewa", ds ? "Dengan sopir" : "Lepas kunci"],
+                ds && [
+                  "Tujuan perjalanan",
+                  <b key="t" className="teks-tujuan">
+                    {d.tujuan || "-"}
+                  </b>,
+                ],
                 [
                   "Plat nomor",
                   d.plat_nomor ? <Plat>{d.plat_nomor}</Plat> : "Belum ditetapkan (diisi saat Serahkan unit)",
@@ -143,7 +152,6 @@ export default function DetailPesananAdmin() {
                 ["Kembali paling lambat", `${tanggal(d.tgl_kembali, true)}, 23.59`],
                 !ds && ["Cara terima unit", d.metode_ambil === "diantar" ? "Diantar" : "Ambil di kantor"],
                 d.lokasi_jemput && [ds ? "Lokasi jemput" : "Alamat antar", d.lokasi_jemput],
-                d.tujuan && ["Tujuan", d.tujuan],
                 d.catatan && ["Catatan pelanggan", d.catatan],
               ]}
             />
@@ -308,7 +316,14 @@ export default function DetailPesananAdmin() {
             <h2>Rincian Biaya</h2>
             <Rincian d={d} />
           </section>
-          <Catatan id={id} awal={d.catatan_admin || ""} onOk={muatUlang} />
+          <Catatan
+            id={id}
+            awal={d.catatan_admin || ""}
+            onOk={(catatan) => {
+              ganti({ ...d, catatan_admin: catatan });
+              muatUlang(); // riwayat aktivitas baru
+            }}
+          />
         </div>
       </div>
 
@@ -567,9 +582,11 @@ function Rincian({ d }) {
 
 // Pesan sukses/galat tampil di kartu ini (bukan di atas halaman) supaya terlihat setelah klik simpan.
 // onOk memuat ulang detail (Riwayat Aktivitas dan isi catatan dari BE); kartu tetap terpasang, jadi pesan sukses bertahan.
+// ketik = isi yang sedang diubah (null: belum diubah, ikuti BE), sehingga penyegaran otomatis tidak menimpa ketikan.
 function Catatan({ id, awal, onOk }) {
   const { sibuk, galat, kirim } = useKirim();
   const [tersimpan, setTersimpan] = useState(false);
+  const [ketik, setKetik] = useState(null);
   return (
     <section className="kartu">
       <h2>Catatan Admin</h2>
@@ -577,12 +594,13 @@ function Catatan({ id, awal, onOk }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const isi = String(new FormData(e.currentTarget).get("catatan_admin")).trim();
+          const isi = (ketik ?? awal).trim();
           setTersimpan(false);
           kirim(async () => {
             await api.put(`/admin/pemesanan/${id}/catatan`, { json: { catatan_admin: isi || null } });
             setTersimpan(true);
-            onOk();
+            setKetik((k) => (k === ketik ? null : k)); // ketikan baru selama menyimpan tidak dibuang
+            onOk(isi || null);
           });
         }}
       >
@@ -594,13 +612,15 @@ function Catatan({ id, awal, onOk }) {
         <AlertGalat galat={galat} />
         <label htmlFor="cat">Catatan</label>
         <textarea
-          key={awal} // isi baru dari BE mengganti isian setelah dimuat ulang
           id="cat"
           name="catatan_admin"
           maxLength={2000}
-          defaultValue={awal}
+          value={ketik ?? awal}
           placeholder="Misalnya: bukti booking sudah dicek"
-          onChange={() => setTersimpan(false)}
+          onChange={(e) => {
+            setKetik(e.target.value);
+            setTersimpan(false);
+          }}
           {...tandai(galat, "catatan_admin")}
         />
         <GalatKolom galat={galat} nama="catatan_admin" />

@@ -42,4 +42,5 @@ export {
   WarningCircle,
   WhatsappLogo,
   Wrench,
+  X,
 } from "@phosphor-icons/react/dist/ssr";

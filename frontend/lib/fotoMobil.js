@@ -1,3 +1,6 @@
+/** Batas foto galeri per tipe (sama dengan rental.maks_foto_tipe di BE); thumbnail terpisah dan tidak dihitung. */
+export const MAKS_FOTO_GALERI = 5;
+
 // Foto bawaan tampilan, dipakai bila tipe mobil belum punya foto di back-end.
 const GAMBAR = {
   ds: [
@@ -54,10 +57,10 @@ export function fotoKartu(tipe, jenis, transmisi) {
   return s ? `/img/mobil/${s}.png` : "/img/logo.png";
 }
 
-/** Galeri halaman pesan: galeri dari API (maks 4, tanpa thumbnail), bila kosong thumbnail saja, atau foto bawaan. */
+/** Galeri halaman pesan: galeri dari API (maks MAKS_FOTO_GALERI, tanpa thumbnail), bila kosong thumbnail saja, atau foto bawaan. */
 export function fotoGaleri(tipe, jenis, transmisi) {
   const api = tipe.galeri?.length ? tipe.galeri : tipe.foto;
-  if (api?.length) return api.slice(0, 4).map(fotoUrl);
+  if (api?.length) return api.slice(0, MAKS_FOTO_GALERI).map(fotoUrl);
   if (tipe.thumbnail) return [tipe.thumbnail];
   const s = slugLokal(tipe.nama, jenis, transmisi);
   if (!s) return ["/img/logo.png"];

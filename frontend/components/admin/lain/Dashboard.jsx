@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Car, CheckCircle, Clock, Key, Wallet, WarningCircle, Wrench } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
 import { rupiah } from "@/lib/format";
+import { SEGARKAN_TIAP } from "@/lib/labelAdmin";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
@@ -22,13 +23,17 @@ const PENGINGAT = { perlu_servis: ["Perlu servis", "perlu"], segera: ["Segera", 
 
 // Dashboard: GET /admin/dashboard, pendapatan 7 hari dari GET /admin/laporan?periode=7.
 export default function Dashboard() {
-  const { data, galat, awal } = useMuat(async () => {
-    const [d, l] = await Promise.all([
-      api.get("/admin/dashboard"),
-      api.get("/admin/laporan", { query: { periode: "7" } }).catch(() => null),
-    ]);
-    return { ...d.data, pendapatan: l ? l.data.ringkasan.total_pendapatan : null };
-  });
+  const { data, galat, awal } = useMuat(
+    async () => {
+      const [d, l] = await Promise.all([
+        api.get("/admin/dashboard"),
+        api.get("/admin/laporan", { query: { periode: "7" } }).catch(() => null),
+      ]);
+      return { ...d.data, pendapatan: l ? l.data.ringkasan.total_pendapatan : null };
+    },
+    [],
+    { tiap: SEGARKAN_TIAP },
+  );
 
   if (awal) return <Rangka label="Memuat ringkasan" kotak={4} baris={4} />;
   if (galat) return <div className="alert galat">{galat.message}</div>;
@@ -96,7 +101,11 @@ export default function Dashboard() {
               {tugas.map((t, i) => (
                 <tr key={`${t.jenis}-${t.id}-${i}`}>
                   <td className="tebal">{TUGAS[t.jenis] || t.jenis}</td>
-                  <td>{t.keterangan}</td>
+                  <td>
+                    <Link href={`/admin/pesanan/${t.id}`} className="tautan">
+                      {t.keterangan}
+                    </Link>
+                  </td>
                   <td>
                     <Link href={`/admin/pesanan/${t.id}`} className="tautan">
                       Buka
