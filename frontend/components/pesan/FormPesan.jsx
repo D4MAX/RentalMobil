@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CalendarBlank, MapPin, SteeringWheel, Star } from "@/components/ui/ikon";
 import { api } from "@/lib/api";
 import { inisial, jamWib, rupiah, tambahHari, tanggal } from "@/lib/format";
 import { fotoGaleri } from "@/lib/fotoMobil";
+import { tarifTransmisi, transmisiBisaDipesan } from "@/lib/transmisi";
 import { useKirim } from "@/lib/useKirim";
 import { useKlien } from "@/lib/useKlien";
 import { useSesi } from "@/components/sesi/SesiProvider";
@@ -30,7 +31,7 @@ function tglKembali(mulai, durasi) {
   return /^\d{4}-\d{2}-\d{2}$/.test(mulai) && d >= 1 ? tambahHari(d - 1, mulai) : null;
 }
 
-// Isian form disimpan sementara saat dialihkan ke login (per tab). Tanggal, durasi, dan transmisi ikut di alamat halaman.
+// Isian form disimpan sementara saat dialihkan ke login (per tab). Tanggal dan durasi ikut di alamat halaman.
 const kunciDraft = (id, jenis) => `draft_pesan_${id}_${jenis}`;
 function hapusDraft(kunci) {
   try {
@@ -124,19 +125,22 @@ function IsiFormPesan() {
     setDraft(d);
     setMetode(d.metode);
     setTujuan(d.tujuan);
+    if (d.transmisi) setTransmisi(d.transmisi); // yang sudah habis tidak terpakai, lihat trans di bawah
   }, [pelanggan, id, jenis]);
 
-  // hanya transmisi lepas kunci yang punya unit pada tanggal terpilih (BE: transmisi_tersedia, peka tanggal) yang bisa
-  // dipilih; pilihan yang habis setelah tanggal diganti pindah ke transmisi yang masih ada dan diberi catatan
-  const pilihanTrans = useMemo(() => tipe?.transmisi_tersedia || [], [tipe]);
-  const trans = pilihanTrans.includes(transmisi) ? transmisi : pilihanTrans[0] || "manual";
-  const transHilang =
-    jenis === "lepas_kunci" && tipe && transmisi && !pilihanTrans.includes(transmisi) ? transmisi : null;
-  const tarif = !tipe
-    ? 0
-    : jenis === "dengan_sopir"
-      ? tipe.tarif.dengan_sopir || 0
-      : tipe.tarif[`lepas_kunci_${trans}`] || 0;
+  // galat tampil di atas form, sedangkan tombol kirim di bawah: gulir supaya pesannya terlihat
+  const kotakGalat = useRef(null);
+  useEffect(() => {
+    if (galat) kotakGalat.current?.scrollIntoView({ block: "center" });
+  }, [galat]);
+
+  // hanya transmisi yang masih punya unit pada tanggal terpilih yang bisa dipilih; pilihan yang habis setelah tanggal
+  // diganti pindah ke transmisi yang masih ada dan diberi catatan
+  const pilihanTrans = transmisiBisaDipesan(tipe, jenis);
+  const trans = pilihanTrans.includes(transmisi) ? transmisi : pilihanTrans[0] || "";
+  const transHilang = tipe && transmisi && !pilihanTrans.includes(transmisi) ? transmisi : null;
+  const tarif = tarifTransmisi(tipe, jenis, trans) || 0;
+  const labelTrans = (t) => `${hurufAwal(t)} · ${rupiah(tarifTransmisi(tipe, jenis, t))}/hari`;
   const dur = parseInt(durasi, 10) || 0;
   const kembali = tglKembali(tgl, durasi);
 
@@ -152,7 +156,7 @@ function IsiFormPesan() {
   }
   if (!tipe) return <Rangka label="Memuat data mobil" baris={5} polos />;
 
-  const lk = pilihanTrans;
+  const namaJenis = jenis === "dengan_sopir" ? "Dengan sopir" : "Lepas kunci";
   const habis = tipe.sisa_unit === 0;
   const malang = kota !== null && MALANG_RAYA.includes(kota.trim().toLowerCase());
   const kembaliKeHasil =
@@ -166,6 +170,7 @@ function IsiFormPesan() {
         JSON.stringify({
           metode,
           tujuan,
+          transmisi: trans,
           jam_serah: fd.get("jam_serah"),
           lokasi_jemput: fd.get("lokasi_jemput"),
           catatan: fd.get("catatan"),
@@ -175,7 +180,7 @@ function IsiFormPesan() {
       );
     } catch {}
     const p = new URLSearchParams({ jenis, tgl_mulai: tgl, durasi });
-    if (jenis === "lepas_kunci") p.set("transmisi", trans);
+    if (trans) p.set("transmisi", trans);
     router.push(`/masuk?${awalan}next=` + encodeURIComponent(`/pesan/${id}?${p}`));
   }
 
@@ -186,6 +191,7 @@ function IsiFormPesan() {
     const data = {
       id_tipe: Number(id),
       jenis_sewa: jenis,
+      transmisi: trans,
       tgl_mulai: tgl,
       durasi: dur,
       jam_serah: fd.get("jam_serah"),
@@ -196,7 +202,6 @@ function IsiFormPesan() {
       data.tujuan = tujuan.trim();
       data.lokasi_jemput = String(fd.get("lokasi_jemput")).trim();
     } else {
-      data.transmisi = trans;
       data.metode_ambil = metode;
       data.lokasi_jemput = metode === "diantar" ? String(fd.get("lokasi_jemput")).trim() : null;
       data.setuju_syarat_jaminan = fd.get("setuju_syarat_jaminan") === "on";
@@ -217,6 +222,7 @@ function IsiFormPesan() {
         // sesi ternyata habis tepat saat memesan
         if (err.status === 401 && err.code === "BELUM_LOGIN") return keLogin(fd, "sesi=habis&");
         if (err.status === 409 && PESAN_409[err.code]) err.message = PESAN_409[err.code];
+        if (err.code === "TRANSMISI_TIDAK_TERSEDIA") setTransmisi(trans); // dicatat supaya keterangan habis tampil
         // pesan dari BE dipakai apa adanya; muat ulang detail agar sisa unit dan transmisi terbaru tampil
         if (["TRANSMISI_TIDAK_TERSEDIA", "UNIT_TIDAK_TERSEDIA"].includes(err.code)) setSegar((n) => n + 1);
         throw err;
@@ -235,22 +241,14 @@ function IsiFormPesan() {
             <Galeri nama={tipe.nama} foto={fotoGaleri(tipe, jenis, trans)} />
             <h2 style={{ marginBottom: "4px" }}>{tipe.tahun ? `${tipe.nama} ${tipe.tahun}` : tipe.nama}</h2>
             <p>
-              {jenis === "dengan_sopir" ? (
-                tipe.tarif.dengan_sopir ? (
-                  <>
-                    <SteeringWheel size={18} aria-hidden="true" className="ikon-teks" /> <b>Dengan sopir:</b>{" "}
-                    {rupiah(tipe.tarif.dengan_sopir)}/hari.
-                  </>
-                ) : (
-                  <b>Tidak disewakan dengan sopir.</b>
-                )
-              ) : lk.length ? (
+              {jenis === "dengan_sopir" && <SteeringWheel size={18} aria-hidden="true" className="ikon-teks" />}{" "}
+              {pilihanTrans.length ? (
                 <>
-                  <b>Lepas kunci:</b> {lk.map((x) => `${x} ${rupiah(tipe.tarif[`lepas_kunci_${x}`])}`).join(", ")} per
-                  hari.
+                  <b>{namaJenis}:</b>{" "}
+                  {pilihanTrans.map((x) => `${x} ${rupiah(tarifTransmisi(tipe, jenis, x))}`).join(", ")} per hari.
                 </>
               ) : (
-                <b>Lepas kunci belum tersedia: tidak ada unit manual atau matic yang bisa disewa pada tanggal ini.</b>
+                <b>{namaJenis} belum tersedia: tidak ada unit manual atau matic yang bisa disewa pada tanggal ini.</b>
               )}
               {tipe.sisa_unit != null && ` Sisa ${tipe.sisa_unit} unit pada tanggal ini.`}
             </p>
@@ -344,7 +342,9 @@ function IsiFormPesan() {
               Anda perlu login sebagai pelanggan untuk memesan. Pilihan Anda tetap tersimpan setelah login.
             </div>
           )}
-          <AlertGalat galat={galat} />
+          <div ref={kotakGalat}>
+            <AlertGalat galat={galat} />
+          </div>
           <div className="field baris-2">
             <div>
               <label htmlFor="tgl">
@@ -381,41 +381,46 @@ function IsiFormPesan() {
             </div>
           </div>
 
-          {jenis === "lepas_kunci" && (
-            <>
-              <div className="field">
+          <div className="field">
+            {pilihanTrans.length > 1 ? (
+              <>
                 <label htmlFor="trans">Transmisi</label>
                 <select
                   id="trans"
                   name="transmisi"
                   required
-                  value={pilihanTrans.length ? trans : ""}
+                  value={trans}
                   onChange={(e) => setTransmisi(e.target.value)}
-                  disabled={!pilihanTrans.length}
-                  aria-describedby={pilihanTrans.length ? undefined : "trans-kosong"}
+                  {...tandai(galat, "transmisi")}
                 >
-                  {pilihanTrans.length ? (
-                    pilihanTrans.map((x) => (
-                      <option key={x} value={x}>
-                        {hurufAwal(x)}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="">Tidak tersedia</option>
-                  )}
+                  {pilihanTrans.map((x) => (
+                    <option key={x} value={x}>
+                      {labelTrans(x)}
+                    </option>
+                  ))}
                 </select>
-                {transHilang && (
-                  <p className="hint" role="status">
-                    Transmisi {transHilang} tidak tersedia untuk tanggal ini.
-                  </p>
-                )}
-                {!pilihanTrans.length && (
-                  <p id="trans-kosong" className="hint">
-                    Tidak ada unit lepas kunci (manual atau matic) yang tersedia pada tanggal ini. Ubah tanggal atau
-                    pilih sewa dengan sopir.
-                  </p>
-                )}
-              </div>
+              </>
+            ) : (
+              <>
+                <span className="label-grup">Transmisi</span>
+                {trans && <p>{labelTrans(trans)}</p>}
+              </>
+            )}
+            {transHilang && (
+              <p className="hint" role="status">
+                Transmisi {transHilang} habis untuk tanggal ini.
+              </p>
+            )}
+            {!trans && (
+              <p className="hint">
+                Tidak ada unit manual atau matic yang tersedia pada tanggal ini. Ubah tanggal atau pilih mobil lain.
+              </p>
+            )}
+            <GalatKolom galat={galat} nama="transmisi" />
+          </div>
+
+          {jenis === "lepas_kunci" && (
+            <>
               <div className="field">
                 <span className="label-grup">Cara terima unit</span>
                 <div className="cek">
@@ -580,6 +585,10 @@ function IsiFormPesan() {
           </div>
           <div className="ringkasan" aria-label="Ringkasan biaya">
             <div className="baris">
+              <span>Transmisi</span>
+              <span>{hurufAwal(trans) || "-"}</span>
+            </div>
+            <div className="baris">
               <span>Tarif × durasi</span>
               <span>
                 {rupiah(tarif)} × {dur || "-"} hari
@@ -595,7 +604,7 @@ function IsiFormPesan() {
             </div>
           </div>
           {habis && <div className="alert galat">Semua unit sudah dipesan pada tanggal ini. Pilih tanggal lain.</div>}
-          {!tarif && <div className="alert info">Mobil ini tidak disewakan untuk jenis sewa ini.</div>}
+          {!habis && !tarif && <div className="alert info">Mobil ini tidak tersedia untuk jenis sewa ini.</div>}
           <div className="bilah-pesan">
             <button className="btn blok" type="submit" disabled={sibuk || habis || !tarif}>
               {sibuk ? "Membuat pesanan..." : "Buat Pesanan"}

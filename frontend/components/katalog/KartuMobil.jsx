@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Armchair, Car, GasPump, Gear, Star } from "@/components/ui/ikon";
 import { rupiah } from "@/lib/format";
 import { fotoKartu } from "@/lib/fotoMobil";
+import { tarifTransmisi, transmisiBisaDipesan } from "@/lib/transmisi";
 
 const hurufAwal = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 const SEDIKIT = 2; // sisa unit sebanyak ini atau kurang ditonjolkan dengan warna aksen
@@ -11,18 +12,10 @@ const SEDIKIT = 2; // sisa unit sebanyak ini atau kurang ditonjolkan dengan warn
 export default function KartuMobil({ tipe, jenis, cari }) {
   const trans = cari.transmisi;
   const query = new URLSearchParams({ jenis, tgl_mulai: cari.tgl_mulai, durasi: cari.durasi });
-  if (jenis === "lepas_kunci" && trans) query.set("transmisi", trans);
+  if (trans) query.set("transmisi", trans);
 
-  const harga = (nilai) => (
-    <span className="tarif-harga">
-      <b className="oranye">{rupiah(nilai)}</b>/hari
-    </span>
-  );
-  // lepas kunci: satu baris per transmisi tersedia (hanya yang dipilih bila difilter), dengan sopir: satu harga
-  const barisTarif = (tipe.transmisi_tersedia || [])
-    .filter((t) => !trans || t === trans)
-    .map((t) => [t, tipe.tarif[`lepas_kunci_${t}`]])
-    .filter(([, nilai]) => nilai != null);
+  // satu baris per transmisi yang bisa dipesan (hanya yang dipilih bila difilter)
+  const barisTarif = transmisiBisaDipesan(tipe, jenis).filter((t) => !trans || t === trans);
 
   const sisa = tipe.sisa_unit;
   return (
@@ -39,20 +32,18 @@ export default function KartuMobil({ tipe, jenis, cari }) {
             <GasPump size={16} aria-hidden="true" /> {hurufAwal(tipe.bahan_bakar)}
           </span>
         </div>
-        {jenis === "dengan_sopir" ? (
-          harga(tipe.tarif.dengan_sopir)
-        ) : (
-          <span className="tarif-baris">
-            {barisTarif.map(([t, nilai]) => (
-              <span key={t} className="tarif-satu">
-                <span className="tarif-label">
-                  <Gear size={14} aria-hidden="true" /> {hurufAwal(t)}
-                </span>
-                {harga(nilai)}
+        <span className="tarif-baris">
+          {barisTarif.map((t) => (
+            <span key={t} className="tarif-satu">
+              <span className="tarif-label">
+                <Gear size={14} aria-hidden="true" /> {hurufAwal(t)}
               </span>
-            ))}
-          </span>
-        )}
+              <span className="tarif-harga">
+                <b className="oranye">{rupiah(tarifTransmisi(tipe, jenis, t))}</b>/hari
+              </span>
+            </span>
+          ))}
+        </span>
         <div className="info">
           <span className={`rating${tipe.rating_rata == null ? "" : " ada"}`}>
             <Star size={16} weight={tipe.rating_rata == null ? "regular" : "fill"} aria-hidden="true" />{" "}

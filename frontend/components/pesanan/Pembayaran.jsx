@@ -6,7 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { namaTipe, rupiah } from "@/lib/format";
 import { idTransaksi, muatSnap } from "@/lib/midtrans";
-import { rentang } from "@/lib/status";
+import { jenisSewa, rentang } from "@/lib/status";
 import Rangka from "@/components/ui/Rangka";
 import { useMuat } from "@/lib/useMuat";
 
@@ -167,8 +167,7 @@ export default function Pembayaran() {
       <dl className="data-baris">
         <dt>Mobil</dt>
         <dd>
-          {namaTipe(d.tipe)} (
-          {d.jenis_sewa === "dengan_sopir" ? "dengan sopir" : `lepas kunci${d.transmisi ? `, ${d.transmisi}` : ""}`})
+          {namaTipe(d.tipe)} · {jenisSewa(d)}
         </dd>
         <dt>Tanggal</dt>
         <dd>

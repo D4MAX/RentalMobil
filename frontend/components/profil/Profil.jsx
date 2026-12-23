@@ -10,6 +10,7 @@ import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
 import Modal from "@/components/Modal";
 import FieldDomisili from "@/components/akun/FieldDomisili";
+import InputWa from "@/components/akun/InputWa";
 import PotongFoto from "@/components/profil/PotongFoto";
 import Rangka from "@/components/ui/Rangka";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
@@ -174,16 +175,7 @@ function FormProfil({ awal }) {
           </div>
           <div className="field">
             <label htmlFor="wa">Nomor WhatsApp</label>
-            <input
-              id="wa"
-              name="no_hp"
-              type="tel"
-              required
-              pattern="(08|\+62)[0-9]{8,13}"
-              title="Nomor Indonesia, diawali 08 atau +62"
-              defaultValue={profil.no_hp || ""}
-              {...tandai(galat, "no_hp")}
-            />
+            <InputWa id="wa" defaultValue={profil.no_hp} {...tandai(galat, "no_hp")} />
             <GalatKolom galat={galat} nama="no_hp" />
           </div>
         </div>

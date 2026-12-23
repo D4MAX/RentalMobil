@@ -17,7 +17,7 @@ import { useKonfirmasi } from "@/components/admin/Konfirmasi";
 import TawarPulihkan, { bukaKonfirmasiSimpan } from "./TawarPulihkan";
 import InputRupiah from "@/components/ui/InputRupiah";
 
-const TARIF = ["harga_sopir_per_hari", "harga_lepas_kunci_manual", "harga_lepas_kunci_matic"];
+const TARIF = ["harga_sopir_manual", "harga_sopir_matic", "harga_lepas_kunci_manual", "harga_lepas_kunci_matic"];
 const JENIS_THUMB = ["image/jpeg", "image/png", "image/webp"];
 const MAKS_THUMB = 2 * 1024 * 1024;
 
@@ -123,13 +123,13 @@ export default function FormTipe() {
     for (const k of ["nama", "merk", "tahun", "kursi", "bahan_bakar"]) fd.append(k, form.elements[k].value.trim());
     for (const k of TARIF) {
       const v = parseInt(form.elements[k].value, 10);
-      if (v > 0) fd.append(k, v); // kosong atau 0 = tidak ditawarkan
+      fd.append(k, v > 0 ? v : ""); // kosong atau 0 = tidak ditawarkan; tetap dikirim karena BE mewajibkan tarif sopir
     }
-    if (!TARIF.some((k) => fd.has(k))) {
+    if (!TARIF.some((k) => fd.get(k))) {
       setGalat(
         new ApiError(422, {
           message: "Isi minimal satu tarif.",
-          errors: { harga_sopir_per_hari: ["Isi minimal satu tarif."] },
+          errors: { harga_sopir_manual: ["Isi minimal satu tarif."] },
         }),
       );
       return;
@@ -227,8 +227,9 @@ export default function FormTipe() {
             <Tag aria-hidden="true" size={18} weight="duotone" />
             Tarif per hari
           </h2>
-          <div className="kolom-3">
-            <Tarif id="t1" nama="harga_sopir_per_hari" label="Dengan sopir (Rp)" t={t} g={galat} />
+          <div className="kolom-2">
+            <Tarif id="t1" nama="harga_sopir_manual" label="Dengan sopir manual (Rp)" t={t} g={galat} />
+            <Tarif id="t4" nama="harga_sopir_matic" label="Dengan sopir matic (Rp)" t={t} g={galat} />
             <Tarif id="t2" nama="harga_lepas_kunci_manual" label="Lepas kunci manual (Rp)" t={t} g={galat} />
             <Tarif id="t3" nama="harga_lepas_kunci_matic" label="Lepas kunci matic (Rp)" t={t} g={galat} />
           </div>
@@ -307,7 +308,8 @@ export default function FormTipe() {
               </span>
             </h3>
             <p className="ket">
-              Sampai {MAKS_FOTO_GALERI} foto, format jpg atau png saja, maksimal 2 MB per foto. Tampil di galeri halaman detail.{" "}
+              Sampai {MAKS_FOTO_GALERI} foto, format jpg atau png saja, maksimal 2 MB per foto. Tampil di galeri halaman
+              detail.{" "}
               {sisa > 0
                 ? `Bisa menambah ${sisa} foto lagi.`
                 : `Sudah ${MAKS_FOTO_GALERI} foto. Hapus salah satu untuk menggantinya.`}

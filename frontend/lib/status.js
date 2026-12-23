@@ -48,5 +48,6 @@ export function rentang(mulai, kembali) {
   return `${a.join(" ")} sampai ${b.join(" ")}`;
 }
 
+/** "Dengan sopir (matic)"; pesanan lama bisa tanpa transmisi. */
 export const jenisSewa = (d) =>
-  d.jenis_sewa === "dengan_sopir" ? "Dengan sopir" : `Lepas kunci${d.transmisi ? ` (${d.transmisi})` : ""}`;
+  (d.jenis_sewa === "dengan_sopir" ? "Dengan sopir" : "Lepas kunci") + (d.transmisi ? ` (${d.transmisi})` : "");

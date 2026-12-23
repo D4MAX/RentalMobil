@@ -24,6 +24,18 @@ const OK = { tipe: "Tipe tersimpan. Katalog sudah diperbarui." };
 
 const harga = (n) => (n ? rupiah(n) : "-");
 
+// Dua tarif dalam satu sel supaya tabel muat di layar 1280 px tanpa digulir.
+function TarifTumpuk({ manual, matic }) {
+  return (
+    <div className="tarif-tumpuk">
+      <span className="abu">Manual</span>
+      <span>{harga(manual)}</span>
+      <span className="abu">Matic</span>
+      <span>{harga(matic)}</span>
+    </div>
+  );
+}
+
 // Kelola Mobil: GET /admin/tipe dan hapus tipe. Unit dikelola di halaman tipe (UnitTipe).
 export default function DaftarMobil() {
   const q = useSearchParams();
@@ -82,7 +94,7 @@ export default function DaftarMobil() {
           atau pemesanan tidak bisa dihapus.
         </p>
         <div className="tabel-bungkus">
-          <table className="tabel">
+          <table className="tabel tabel-tipe">
             <thead>
               <tr>
                 <th></th>
@@ -91,9 +103,8 @@ export default function DaftarMobil() {
                 <th>Tahun</th>
                 <th>Kursi</th>
                 <th>BBM</th>
-                <th className="angka">Dengan sopir</th>
-                <th className="angka">Lepas kunci manual</th>
-                <th className="angka">Lepas kunci matic</th>
+                <th>Lepas kunci</th>
+                <th>Dengan sopir</th>
                 <th>Unit</th>
                 <th></th>
               </tr>
@@ -101,7 +112,7 @@ export default function DaftarMobil() {
             <tbody>
               {!tipe.length && (
                 <tr>
-                  <td colSpan={11}>
+                  <td colSpan={10}>
                     <Kosong
                       Ikon={Car}
                       teks="Belum ada tipe mobil."
@@ -120,7 +131,10 @@ export default function DaftarMobil() {
                       src={
                         t.thumbnail ||
                         t.foto?.[0]?.url ||
-                        fotoKartu({ nama: t.nama, foto: [] }, t.harga_sopir_per_hari ? "dengan_sopir" : "lepas_kunci")
+                        fotoKartu(
+                          { nama: t.nama, foto: [] },
+                          t.harga_sopir_manual || t.harga_sopir_matic ? "dengan_sopir" : "lepas_kunci",
+                        )
                       }
                       alt=""
                     />
@@ -130,9 +144,12 @@ export default function DaftarMobil() {
                   <td>{t.tahun ?? "-"}</td>
                   <td>{t.kursi}</td>
                   <td>{BAHAN_BAKAR[t.bahan_bakar] || t.bahan_bakar}</td>
-                  <td className="angka">{harga(t.harga_sopir_per_hari)}</td>
-                  <td className="angka">{harga(t.harga_lepas_kunci_manual)}</td>
-                  <td className="angka">{harga(t.harga_lepas_kunci_matic)}</td>
+                  <td>
+                    <TarifTumpuk manual={t.harga_lepas_kunci_manual} matic={t.harga_lepas_kunci_matic} />
+                  </td>
+                  <td>
+                    <TarifTumpuk manual={t.harga_sopir_manual} matic={t.harga_sopir_matic} />
+                  </td>
                   <td>
                     <Link href={`/admin/kelola-mobil/tipe/${t.id}`} className="tautan nowrap">
                       {t.jumlah_unit} unit

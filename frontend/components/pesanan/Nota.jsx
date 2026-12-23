@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, unduh } from "@/lib/api";
 import { barisSewa, namaTipe, rupiah, tanggal } from "@/lib/format";
-import { METODE, rentang, STATUS_BAYAR } from "@/lib/status";
+import { jenisSewa, METODE, rentang, STATUS_BAYAR } from "@/lib/status";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
 import Plat from "@/components/Plat";
@@ -86,11 +86,7 @@ export default function Nota() {
               <dt>Mobil</dt>
               <dd>{namaTipe(d.tipe)}</dd>
               <dt>Jenis</dt>
-              <dd>
-                {d.jenis_sewa === "dengan_sopir"
-                  ? "Dengan sopir"
-                  : `Lepas kunci${d.transmisi ? ` (${d.transmisi})` : ""}`}
-              </dd>
+              <dd>{jenisSewa(d)}</dd>
               <dt>Tanggal</dt>
               <dd>{rentang(d.tgl_mulai, d.tgl_kembali)}</dd>
               {d.perpanjangan?.jumlah_hari > 0 && (

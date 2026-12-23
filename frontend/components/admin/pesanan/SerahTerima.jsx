@@ -8,7 +8,6 @@ import { namaTipe, rupiah, tanggal } from "@/lib/format";
 import { bersihkanForm, DOMISILI, galatKeNamaIsian } from "@/lib/labelAdmin";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
-import InputRupiah from "@/components/ui/InputRupiah";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 
 const FOTO = "image/jpeg,image/png";
@@ -46,6 +45,7 @@ export default function SerahTerima() {
   const dom = domisili || d.domisili || "malang_raya";
   const malang = dom === "malang_raya";
   const g = galatKeNamaIsian(galat);
+  const dipilih = unit.find((u) => String(u.id) === idUnit);
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -102,22 +102,42 @@ export default function SerahTerima() {
         </section>
         <section className="kartu">
           <h2>Unit yang Diserahkan</h2>
-          <p className="ket">Daftar hanya berisi unit tipe ini yang kosong pada tanggal sewa.</p>
+          <p className="ket">
+            Daftar hanya berisi unit tipe ini{d.transmisi ? ` bertransmisi ${d.transmisi}` : ""} yang kosong pada
+            tanggal sewa.
+          </p>
           <label htmlFor="plat">Plat nomor</label>
-          <select id="plat" name="id_kendaraan" required value={idUnit} onChange={(e) => setIdUnit(e.target.value)}>
+          <select
+            id="plat"
+            name="id_kendaraan"
+            required
+            value={idUnit}
+            onChange={(e) => setIdUnit(e.target.value)}
+            {...tandai(g, "id_kendaraan")}
+          >
             <option value="">Pilih unit</option>
             {unit.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.plat_nomor}
+                {u.transmisi ? ` · ${u.transmisi}` : ""}
                 {u.warna ? ` · ${u.warna}` : ""}
                 {u.km_terakhir != null ? ` · ${Number(u.km_terakhir).toLocaleString("id-ID")} km` : ""}
               </option>
             ))}
           </select>
           <GalatKolom galat={g} nama="id_kendaraan" />
+          {!lk && dipilih && (
+            <p className="hint">
+              Odometer saat ini:{" "}
+              {dipilih.km_terakhir != null
+                ? `${Number(dipilih.km_terakhir).toLocaleString("id-ID")} km`
+                : "belum tercatat"}
+            </p>
+          )}
           {!unit.length && (
             <div className="alert peringatan" style={{ marginTop: "10px" }}>
-              Tidak ada unit kosong untuk tipe ini pada tanggal sewa. Periksa status unit di Kelola Mobil.
+              Tidak ada unit{d.transmisi ? ` ${d.transmisi}` : ""} kosong untuk tipe ini pada tanggal sewa. Periksa
+              status unit di Kelola Mobil.
             </div>
           )}
         </section>
@@ -177,22 +197,7 @@ export default function SerahTerima() {
         )}
         <section className="kartu">
           <h2>Kondisi Awal Unit</h2>
-          <div className="kolom-3">
-            {!lk && (
-              <div>
-                <label htmlFor="odo-awal">Odometer awal (km)</label>
-                <InputRupiah
-                  id="odo-awal"
-                  name="odometer_awal"
-                  required
-                  key={idUnit}
-                  defaultValue={unit.find((u) => String(u.id) === idUnit)?.km_terakhir ?? ""}
-                  {...tandai(g, "odometer_awal")}
-                />
-                <p className="hint">Terisi dari km terakhir unit. Ubah bila berbeda dengan angka di mobil.</p>
-                <GalatKolom galat={g} nama="odometer_awal" />
-              </div>
-            )}
+          <div className="kolom-2">
             <div>
               <label htmlFor="bbm">BBM awal</label>
               <select id="bbm" name="bbm_awal" required={lk}>

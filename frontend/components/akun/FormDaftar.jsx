@@ -9,6 +9,7 @@ import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 import { CircleNotch } from "@/components/ui/ikon";
 import FieldDomisili from "./FieldDomisili";
 import FieldSandi from "./FieldSandi";
+import InputWa from "./InputWa";
 import { simpanPesanKirim } from "./PeringatanKirim";
 
 export default function FormDaftar() {
@@ -64,17 +65,7 @@ export default function FormDaftar() {
         </div>
         <div className="field">
           <label htmlFor="wa">Nomor WhatsApp</label>
-          <input
-            id="wa"
-            name="no_hp"
-            type="tel"
-            required
-            autoComplete="tel"
-            pattern="(08|\+62)[0-9]{8,13}"
-            title="Nomor Indonesia, diawali 08 atau +62"
-            placeholder="08xxxxxxxxxx"
-            {...tandai(galat, "no_hp")}
-          />
+          <InputWa id="wa" autoComplete="tel" placeholder="08xxxxxxxxxx" {...tandai(galat, "no_hp")} />
           <GalatKolom galat={galat} nama="no_hp" />
         </div>
       </div>

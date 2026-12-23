@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { namaTipe, rupiah, tambahHari, tanggal } from "@/lib/format";
+import { jenisSewa } from "@/lib/status";
 import { idTransaksi, muatSnap } from "@/lib/midtrans";
 import { tutupModal } from "@/lib/modal";
 import { useKirim } from "@/lib/useKirim";
@@ -65,9 +66,6 @@ function useBayarPerpanjangan(id, onSelesai) {
     });
   return { sibuk, galat, bayar };
 }
-
-const jenisSewa = (d) =>
-  d.jenis_sewa === "dengan_sopir" ? "Dengan sopir" : `Lepas kunci${d.transmisi ? ` (${d.transmisi})` : ""}`;
 
 // Blok "menunggu pembayaran" dengan tombol lanjutkan.
 export function PerpanjanganMenunggu({ d, onSelesai }) {

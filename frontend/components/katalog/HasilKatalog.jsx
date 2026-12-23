@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
 import { tanggal } from "@/lib/format";
+import { transmisiBisaDipesan } from "@/lib/transmisi";
 import { useMuat } from "@/lib/useMuat";
 import KartuMobil from "./KartuMobil";
 
@@ -62,12 +63,11 @@ export default function HasilKatalog() {
     );
   }
 
-  // tarif kosong (null) = jenis sewa itu tidak ditawarkan; lepas kunci hanya transmisi yang punya unit tersedia
-  const ds = data.filter((t) => t.tarif.dengan_sopir);
-  const ts = data.filter((t) => {
-    const tr = t.transmisi_tersedia || [];
-    return cari.transmisi ? tr.includes(cari.transmisi) : tr.length > 0;
-  });
+  // hanya tipe yang punya transmisi yang bisa dipesan (dan cocok dengan filter) untuk jenis sewa itu
+  const tersedia = (jenis) =>
+    data.filter((t) => transmisiBisaDipesan(t, jenis).some((x) => !cari.transmisi || x === cari.transmisi));
+  const ds = tersedia("dengan_sopir");
+  const ts = tersedia("lepas_kunci");
   const kosong = (teks) => <p className="memuat">{teks}</p>;
 
   return (
@@ -88,7 +88,9 @@ export default function HasilKatalog() {
       <div className="grid-mobil daftar-ds">
         {ds.length
           ? ds.map((t) => <KartuMobil key={t.id} tipe={t} jenis="dengan_sopir" cari={cari} />)
-          : kosong("Belum ada mobil dengan sopir yang tersedia untuk pencarian ini.")}
+          : kosong(
+              `Belum ada mobil dengan sopir${cari.transmisi ? ` transmisi ${cari.transmisi}` : ""} yang tersedia untuk pencarian ini.`,
+            )}
       </div>
       <div className="grid-mobil daftar-ts">
         {ts.length

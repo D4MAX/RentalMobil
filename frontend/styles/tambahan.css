@@ -735,3 +735,20 @@ html:has(.form-rapi) { scroll-padding-bottom: 96px; }
 /* info "Sesi berakhir" di halaman umum: menggantung di bawah navbar, tidak menggeser isi halaman */
 .h-umum .info-sesi { position: absolute; top: calc(100% + 8px); right: 6vw; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 14px; border: 1px solid #bcd6f1; border-radius: 10px; background: #e4effb; color: #1d5fb4; font-size: 13px; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
 .h-umum .info-sesi button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
+
+/* daftar tipe mobil: tarif bertumpuk per jenis sewa, sel lebih rapat supaya muat di layar 1280 px */
+.h-admin .tabel-tipe th, .h-admin .tabel-tipe td { padding-left: 5px; padding-right: 5px; }
+.h-admin .tabel-tipe .thumb { width: 56px; max-width: none; }
+.h-admin .tabel-tipe .aksi-sejajar { gap: 8px; }
+.h-admin .tarif-tumpuk { display: grid; grid-template-columns: auto 1fr; gap: 2px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.h-admin .tarif-tumpuk > :nth-child(even) { text-align: right; }
+
+/* kartu Pembayaran di detail pesanan admin: daftar per transaksi; kode tidak dipotong, hanya pindah baris utuh */
+.h-admin .daftar-bayar, .h-admin ul.bayar-rincian { list-style: none; margin: 0; padding: 0; }
+.h-admin .daftar-bayar > li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid #ece6dd; }
+.h-admin .daftar-bayar > li:first-child { border-top: 0; padding-top: 0; }
+.h-admin .daftar-bayar > li:last-child { padding-bottom: 0; }
+.h-admin .bayar-atas { display: flex; justify-content: space-between; gap: 12px; }
+.h-admin .bayar-atas b, .h-admin .bayar-kode span { white-space: nowrap; }
+.h-admin .bayar-info, .h-admin .bayar-kode { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.h-admin .bayar-rincian { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }

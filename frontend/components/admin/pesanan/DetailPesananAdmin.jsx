@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { barisSewa, namaTipe, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { BAGIAN, BBM, DOMISILI, JAMINAN, METODE_ADMIN, SEGARKAN_TIAP, TAMBAHAN, waLink } from "@/lib/labelAdmin";
 import { tutupModal } from "@/lib/modal";
+import { STATUS_BAYAR } from "@/lib/status";
 import { useKirim } from "@/lib/useKirim";
 import { useMuat } from "@/lib/useMuat";
 import Badge from "@/components/Badge";
@@ -17,6 +18,7 @@ import Rangka from "@/components/ui/Rangka";
 import { AlertGalat, GalatKolom, tandai } from "@/components/ui/Galat";
 
 const JENIS_BAYAR = { sewa: "Sewa", tambahan: "Tagihan tambahan", perpanjangan: "Perpanjangan" };
+const WARNA_BAYAR = { menunggu: "menunggu", lunas: "selesai", gagal: "dibatalkan", kedaluwarsa: "dibatalkan" };
 const STATUS_PERPANJANGAN = { menunggu: "menunggu pembayaran", lunas: "lunas", gagal: "gagal" };
 
 const PESAN_OK = {
@@ -123,7 +125,8 @@ export default function DetailPesananAdmin() {
             <h2>Data Pesanan</h2>
             <Dl
               baris={[
-                ["Tipe", `${namaTipe(d.tipe)}${d.transmisi ? ` (${d.transmisi})` : ""}`],
+                ["Tipe", namaTipe(d.tipe)],
+                ["Transmisi", d.transmisi ? d.transmisi.replace(/^./, (c) => c.toUpperCase()) : "-"],
                 ["Jenis sewa", ds ? "Dengan sopir" : "Lepas kunci"],
                 ds && [
                   "Tujuan perjalanan",
@@ -159,49 +162,11 @@ export default function DetailPesananAdmin() {
           <section className="kartu">
             <h2>Pembayaran</h2>
             {d.riwayat_pembayaran?.length ? (
-              <div className="tabel-bungkus">
-                <table className="tabel">
-                  <thead>
-                    <tr>
-                      <th>Kode</th>
-                      <th>Jenis</th>
-                      <th>Metode</th>
-                      <th>Status</th>
-                      <th className="angka">Jumlah</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.riwayat_pembayaran.map((b, i) => (
-                      <tr key={i}>
-                        <td>
-                          {b.kode_pembayaran || b.order_id || "-"}
-                          {b.order_id && (
-                            <small className="abu" style={{ display: "block" }}>
-                              ID Midtrans: {b.order_id}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          {JENIS_BAYAR[b.jenis] || "Sewa"}
-                          {b.jenis === "perpanjangan" && b.tambah_hari > 0 && (
-                            <small className="abu" style={{ display: "block" }}>
-                              +{b.tambah_hari} hari
-                            </small>
-                          )}
-                          {b.jenis === "tambahan" && b.catatan && (
-                            <small className="abu" style={{ display: "block" }}>
-                              {b.catatan}
-                            </small>
-                          )}
-                        </td>
-                        <td>{METODE_ADMIN[b.metode] || b.metode || "-"}</td>
-                        <td>{b.status}</td>
-                        <td className="angka">{rupiah(b.jumlah)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="daftar-bayar">
+                {d.riwayat_pembayaran.map((b, i) => (
+                  <Transaksi key={i} b={b} pg={d.pengembalian} />
+                ))}
+              </ul>
             ) : (
               <p className="abu">Belum ada pembayaran.</p>
             )}
@@ -308,7 +273,8 @@ export default function DetailPesananAdmin() {
                 ["Email", d.pelanggan.email],
                 ["Kota", [d.pelanggan.kota, d.pelanggan.provinsi].filter(Boolean).join(", ") || "-"],
                 ["Domisili pesanan", DOMISILI[d.domisili] || d.domisili || "-"],
-                d.pelanggan.no_identitas && ["No. identitas", d.pelanggan.no_identitas],
+                // pesanan sopir tidak meminta identitas: nomor ini dari data pelanggan (sewa lepas kunci sebelumnya)
+                d.pelanggan.no_identitas && [ds ? "Identitas pelanggan" : "No. identitas", d.pelanggan.no_identitas],
               ]}
             />
           </section>
@@ -542,21 +508,65 @@ function TombolMenunggu({ label, mulai }) {
   );
 }
 
+/** Komponen tagihan dari pengembalian: [uraian, nominal, keterangan kerusakan]. */
+function biayaPengembalian(pg) {
+  const baris = [];
+  if (pg.denda_keterlambatan) baris.push([`Denda keterlambatan (${pg.hari_terlambat} hari)`, pg.denda_keterlambatan]);
+  if (pg.biaya_kekurangan_bbm) baris.push(["Kekurangan BBM", pg.biaya_kekurangan_bbm]);
+  (pg.kondisi || [])
+    .filter((k) => k.kondisi !== "baik")
+    .forEach((k) =>
+      baris.push([`Kerusakan ${(BAGIAN[k.bagian] || k.bagian).toLowerCase()} (${k.kondisi})`, k.biaya, k.keterangan]),
+    );
+  (pg.biaya_tambahan || []).forEach((b) =>
+    baris.push([`${TAMBAHAN[b.jenis] || b.jenis}${b.keterangan ? ` (${b.keterangan})` : ""}`, b.nominal]),
+  );
+  return baris;
+}
+
+// Satu transaksi di kartu Pembayaran. Catatan tagihan dari BE hanya berisi keterangan tanpa nominal ("Kerusakan depan: 1"),
+// jadi rinciannya diambil dari data pengembalian; catatan dipakai bila data itu tidak ada.
+function Transaksi({ b, pg }) {
+  const rincian = b.jenis === "tambahan" && pg ? biayaPengembalian(pg).filter(([, n]) => n > 0) : [];
+  return (
+    <li>
+      <div className="bayar-atas">
+        <span>
+          {JENIS_BAYAR[b.jenis] || "Sewa"}
+          {b.jenis === "perpanjangan" && b.tambah_hari > 0 && ` +${b.tambah_hari} hari`}
+        </span>
+        <b>{rupiah(b.jumlah)}</b>
+      </div>
+      <div className="bayar-info">
+        <Badge jenis={WARNA_BAYAR[b.status] || "netral"}>{STATUS_BAYAR[b.status] || b.status}</Badge>
+        {b.metode && <span>{METODE_ADMIN[b.metode] || b.metode}</span>}
+      </div>
+      {rincian.length ? (
+        <ul className="bayar-rincian kecil">
+          {rincian.map(([uraian, nominal, ket], i) => (
+            <li key={i}>
+              {uraian}: {rupiah(nominal)}
+              {ket && <span className="abu"> · {ket}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        b.jenis === "tambahan" && b.catatan && <p className="bayar-rincian kecil">{b.catatan}</p>
+      )}
+      {(b.kode_pembayaran || b.order_id) && (
+        <div className="bayar-kode kecil abu">
+          {b.kode_pembayaran && <span>Kode: {b.kode_pembayaran}</span>}
+          {b.order_id && <span>ID Midtrans: {b.order_id}</span>}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function Rincian({ d }) {
   const pg = d.pengembalian;
   const baris = barisSewa(d);
-  if (pg) {
-    if (pg.denda_keterlambatan) baris.push([`Denda keterlambatan (${pg.hari_terlambat} hari)`, pg.denda_keterlambatan]);
-    if (pg.biaya_kekurangan_bbm) baris.push(["Kekurangan BBM", pg.biaya_kekurangan_bbm]);
-    (pg.kondisi || [])
-      .filter((k) => k.kondisi !== "baik")
-      .forEach((k) =>
-        baris.push([`Kerusakan ${(BAGIAN[k.bagian] || k.bagian).toLowerCase()} (${k.kondisi})`, k.biaya]),
-      );
-    (pg.biaya_tambahan || []).forEach((b) =>
-      baris.push([`${TAMBAHAN[b.jenis] || b.jenis}${b.keterangan ? ` (${b.keterangan})` : ""}`, b.nominal]),
-    );
-  }
+  if (pg) baris.push(...biayaPengembalian(pg));
   // Baris label-nominal (bukan tabel) supaya nominal tetap terlihat di layar HP.
   return (
     <div className="ringkasan">
