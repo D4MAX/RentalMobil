@@ -54,10 +54,12 @@ class AdminPemesananService
             throw new ApiException('Hanya pesanan dikonfirmasi yang bisa diserahkan', 'STATUS_TIDAK_VALID');
         }
 
-        $unit = $this->unitBebas($pemesanan->id_tipe)->get(['id_kendaraan', 'plat_nomor', 'warna', 'km_terakhir']);
+        $unit = $this->unitBebas($pemesanan->id_tipe)
+            ->when($pemesanan->transmisi, fn ($q, $t) => $q->where('transmisi', $t)) // kosong: pesanan lama, unit mana saja
+            ->get(['id_kendaraan', 'plat_nomor', 'warna', 'transmisi', 'km_terakhir']);
 
         return [
-            'unit' => $unit->map(fn ($u) => ['id' => $u->id_kendaraan, 'plat_nomor' => $u->plat_nomor, 'warna' => $u->warna, 'km_terakhir' => $u->km_terakhir])->values()->all(),
+            'unit' => $unit->map(fn ($u) => ['id' => $u->id_kendaraan, 'plat_nomor' => $u->plat_nomor, 'warna' => $u->warna, 'transmisi' => $u->transmisi, 'km_terakhir' => $u->km_terakhir])->values()->all(),
             'jumlah' => $unit->count(),
         ];
     }
@@ -88,6 +90,11 @@ class AdminPemesananService
                 if (! $unit || (int) $unit->id_tipe !== (int) $pemesanan->id_tipe) {
                     throw ValidationException::withMessages(['id_kendaraan' => ['Unit bukan dari tipe yang dipesan']]);
                 }
+                if ($pemesanan->transmisi && $unit->transmisi !== $pemesanan->transmisi) {
+                    throw ValidationException::withMessages(['id_kendaraan' => [
+                        "Unit {$unit->plat_nomor} bertransmisi {$unit->transmisi}, sedangkan pesanan ini memesan {$pemesanan->transmisi}. Pilih unit {$pemesanan->transmisi}.",
+                    ]]);
+                }
                 $disewa = $unit->sedangDisewa();
                 if ($unit->status !== 'tersedia' || $disewa) {
                     throw new ApiException('Unit yang dipilih sudah tidak bebas', 'UNIT_SUDAH_DIPAKAI');
@@ -103,11 +110,11 @@ class AdminPemesananService
                     );
                 }
 
-                // Odometer awal: isian admin (dengan sopir), selain itu otomatis dari odometer terakhir unit
+                // Odometer awal selalu dari odometer terakhir unit (semua jenis sewa)
                 $serah = SerahTerima::create([
                     'id_pemesanan' => $id, 'id_kendaraan' => $unit->id_kendaraan, 'id_admin' => $admin->id_akun,
                     'tgl_serah' => now(),
-                    'odometer_awal' => $d['odometer_awal'] ?? $unit->km_terakhir, 'bbm_awal' => $d['bbm_awal'] ?? null,
+                    'odometer_awal' => $unit->km_terakhir, 'bbm_awal' => $d['bbm_awal'] ?? null,
                     'catatan_kondisi' => $d['catatan_kondisi'] ?? null,
                 ]);
 

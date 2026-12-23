@@ -111,6 +111,7 @@ class ProfilDanResetPasswordTest extends TestCase
     public function test_ubah_profil_validasi_dan_admin_hanya_nama(): void
     {
         $this->buatUser();
+        $this->kirimProfil($this->login(), ['no_hp' => '+6281234567890'])->assertStatus(422)->assertJsonPath('errors.no_hp', ['Nomor WhatsApp hanya boleh berisi angka']);
         $this->kirimProfil($this->login(), ['no_hp' => '123', 'nama' => ''])->assertStatus(422)
             ->assertJsonValidationErrors(['no_hp', 'nama'])->assertJsonPath('errors.no_hp.0', 'Nomor telepon atau WhatsApp tidak valid');
 

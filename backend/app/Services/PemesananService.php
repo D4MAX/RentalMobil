@@ -76,7 +76,7 @@ class PemesananService
                 throw new ApiException('Selesaikan atau batalkan pesanan yang menunggu pembayaran lebih dulu', 'PESANAN_MENUNGGU_ADA');
             }
 
-            $this->periksaUnit($mulai, $kembali, $tipe->id_tipe, $sopir ? null : $d['transmisi'], 'untuk tanggal ini');
+            $this->periksaUnit($mulai, $kembali, $tipe->id_tipe, $d['transmisi'], 'untuk tanggal ini', sopir: $sopir);
 
             if ($sopir) {
                 $sisaSopir = $this->ketersediaan->sisaSopir($mulai, $kembali);
@@ -91,7 +91,7 @@ class PemesananService
                 'id_pelanggan' => $pelanggan->id_pelanggan,
                 'id_tipe' => $tipe->id_tipe,
                 'jenis_sewa' => $d['jenis_sewa'],
-                'transmisi' => $sopir ? null : $d['transmisi'],
+                'transmisi' => $d['transmisi'],
                 'tgl_pesan' => now()->toDateString(),
                 'tgl_mulai' => $mulai,
                 'durasi' => $d['durasi'],
@@ -265,7 +265,7 @@ class PemesananService
         $sampai = $pemesanan->tgl_kembali->copy()->addDays($tambahHari)->toDateString();
 
         // Pesanan ini tidak ikut terhitung di rentang baru (tgl_kembali-nya sebelum $dari): ia tetap memegang unitnya
-        $this->periksaUnit($dari, $sampai, $pemesanan->id_tipe, $pemesanan->transmisi, 'untuk hari tambahan tersebut',
+        $this->periksaUnit($dari, $sampai, $pemesanan->id_tipe, $pemesanan->transmisiTerpakai(), 'untuk hari tambahan tersebut',
             'silakan kurangi jumlah hari atau hubungi admin');
         if ($pemesanan->jenis_sewa === 'dengan_sopir') {
             $sisa = $this->ketersediaan->sisaSopir($dari, $sampai);
@@ -511,11 +511,11 @@ class PemesananService
     }
 
     /**
-     * Tipe penuh pada rentang: 409 UNIT_TIDAK_TERSEDIA. Lepas kunci ($transmisi terisi) dan tipe masih punya unit tetapi
+     * Tipe penuh pada rentang: 409 UNIT_TIDAK_TERSEDIA. $transmisi terisi (kosong hanya pada pesanan lama) dan tipe masih punya unit tetapi
      * bukan transmisi itu (tidak ada sama sekali, atau sudah dipesan semua): 422 TRANSMISI_TIDAK_TERSEDIA.
-     * $saran null = pesan baru: saran dihitung (transmisi lain disebut bila masih ada unitnya dan tarifnya diisi).
+     * $saran null = pesan baru: saran dihitung (transmisi lain disebut bila masih ada unitnya dan tarifnya untuk jenis sewa itu diisi).
      */
-    private function periksaUnit(string $mulai, string $akhir, int $idTipe, ?string $transmisi, string $kapan, ?string $saran = null, ?int $kecuali = null): void
+    private function periksaUnit(string $mulai, string $akhir, int $idTipe, ?string $transmisi, string $kapan, ?string $saran = null, ?int $kecuali = null, bool $sopir = false): void
     {
         $sisa = fn (?string $t) => ($this->ketersediaan->sisaUnit($mulai, $akhir, $idTipe, $t, $kecuali)[$idTipe] ?? 0) >= 1;
 
@@ -526,7 +526,7 @@ class PemesananService
         if ($transmisi && ! $sisa($transmisi)) {
             if ($saran === null) {
                 $lain = $transmisi === 'matic' ? 'manual' : 'matic';
-                $saran = TipeKendaraan::find($idTipe)?->{"harga_lepas_kunci_{$lain}"} && $sisa($lain)
+                $saran = TipeKendaraan::find($idTipe)?->{($sopir ? 'harga_sopir_' : 'harga_lepas_kunci_').$lain} && $sisa($lain)
                     ? "silakan pilih {$lain} atau ubah tanggal" : 'silakan ubah tanggal';
             }
 
@@ -537,16 +537,10 @@ class PemesananService
     /** Tarif per hari menurut jenis sewa dan transmisi; kosong berarti tipe tidak melayani jenis itu. */
     private function tarifPerHari(TipeKendaraan $tipe, array $d): int
     {
-        if ($d['jenis_sewa'] === 'dengan_sopir') {
-            $tarif = $tipe->harga_sopir_per_hari;
-            $kolom = 'jenis_sewa';
-        } else {
-            $tarif = $d['transmisi'] === 'matic' ? $tipe->harga_lepas_kunci_matic : $tipe->harga_lepas_kunci_manual;
-            $kolom = 'transmisi';
-        }
+        $tarif = $tipe->{($d['jenis_sewa'] === 'dengan_sopir' ? 'harga_sopir_' : 'harga_lepas_kunci_').$d['transmisi']};
 
         if (! $tarif) {
-            throw ValidationException::withMessages([$kolom => ['Tipe ini tidak melayani pilihan tersebut']]);
+            throw ValidationException::withMessages(['transmisi' => ['Tipe ini tidak melayani pilihan tersebut']]);
         }
 
         return (int) $tarif;

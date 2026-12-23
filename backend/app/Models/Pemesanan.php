@@ -26,6 +26,12 @@ class Pemesanan extends Model
         return 'PSN-'.str_pad((string) $this->id_pemesanan, 4, '0', STR_PAD_LEFT);
     }
 
+    /** Transmisi yang dipakai pesanan: milik unit yang sudah diserahkan, selain itu yang dipesan (null: pesanan lama dengan sopir). */
+    public function transmisiTerpakai(): ?string
+    {
+        return $this->kendaraan?->transmisi ?? $this->transmisi;
+    }
+
     /** Tarif harian dari total dan durasi (dasar denda keterlambatan dan nota). */
     public function tarifPerHari(): int
     {

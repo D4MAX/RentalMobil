@@ -31,8 +31,10 @@ class KatalogController extends Controller
             ->get();
 
         $rating = $this->ratingRata($tipe->pluck('id_tipe')->all());
-        $transmisi = $this->ketersediaan->transmisiTersedia($tipe->pluck('id_tipe')->all(), $mulai, $akhir);
-        $tipe->each(function ($t) use ($sisa, $rating, $transmisi) {
+        $sisaTransmisi = $this->ketersediaan->sisaPerTransmisi($mulai, $akhir);
+        $transmisi = $this->ketersediaan->transmisiTersedia($tipe->pluck('id_tipe')->all(), $sisaTransmisi);
+        $tipe->each(function ($t) use ($sisa, $rating, $transmisi, $sisaTransmisi) {
+            $t->sisa_per_transmisi = $sisaTransmisi[$t->id_tipe] ?? ['manual' => 0, 'matic' => 0];
             $t->sisa_unit = $sisa[$t->id_tipe];
             $t->rating_rata = $rating[$t->id_tipe] ?? null;
             $t->transmisi_unit = $transmisi[$t->id_tipe] ?? [];
@@ -51,9 +53,10 @@ class KatalogController extends Controller
             $mulai = $request->input('tgl_mulai');
             $akhir = CarbonImmutable::parse($mulai)->addDays($request->integer('durasi') - 1)->toDateString();
             $tipe->sisa_unit = $this->ketersediaan->sisaUnit($mulai, $akhir, $id, $request->input('transmisi'))[$id] ?? 0;
+            $tipe->sisa_per_transmisi = $this->ketersediaan->sisaPerTransmisi($mulai, $akhir, $id)[$id] ?? ['manual' => 0, 'matic' => 0];
         }
         $tipe->rating_rata = $this->ratingRata([$id])[$id] ?? null;
-        $tipe->transmisi_unit = $this->ketersediaan->transmisiTersedia([$id], $mulai, $akhir)[$id] ?? [];
+        $tipe->transmisi_unit = $this->ketersediaan->transmisiTersedia([$id], $tipe->sisa_per_transmisi ? [$id => $tipe->sisa_per_transmisi] : null)[$id] ?? [];
 
         $review = Review::query()
             ->where('tampil_di_katalog', true)

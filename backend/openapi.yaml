@@ -561,7 +561,7 @@ paths:
       tags:
         - Katalog
       summary: Daftar tipe tersedia menurut tanggal
-      description: "Tipe dengan sisa_unit 0 tidak ditampilkan. transmisi_tersedia: transmisi yang bisa dipesan lepas kunci pada rentang tanggal itu (tarif diisi DAN masih ada sisa unit transmisi itu: unit aktif dikurangi pesanan yang menahan unit, aturan sama dengan saat memesan); tarif lepas kunci transmisi lain bernilai null. thumbnail: URL thumbnail khusus tipe (terpisah dari galeri); bila belum ada, foto galeri pertama; bila galeri kosong, null. galeri: URL foto galeri (tipe_foto, urut urutan) tanpa thumbnail khusus. foto: sama dengan galeri (kompatibilitas)."
+      description: "Tipe dengan sisa_unit 0 tidak ditampilkan. transmisi_tersedia: transmisi yang bisa dipesan lepas kunci pada rentang tanggal itu (tarif diisi DAN masih ada sisa unit transmisi itu: unit aktif dikurangi pesanan yang menahan unit, aturan sama dengan saat memesan); tarif lepas kunci transmisi lain bernilai null. tarif.dengan_sopir_manual dan tarif.dengan_sopir_matic: tarif dengan sopir per transmisi, null bila tarifnya kosong atau unitnya habis (tidak bisa dipesan). tarif.dengan_sopir: tarif sopir terendah tanpa melihat stok (kompatibilitas, bukan dasar tagihan). thumbnail: URL thumbnail khusus tipe (terpisah dari galeri); bila belum ada, foto galeri pertama; bila galeri kosong, null. galeri: URL foto galeri (tipe_foto, urut urutan) tanpa thumbnail khusus. foto: sama dengan galeri (kompatibilitas). sisa_per_transmisi: sisa unit tiap transmisi pada rentang itu untuk kedua jenis sewa (tidak terpengaruh filter transmisi maupun tarif); sembunyikan transmisi yang sisanya 0."
       security: []
       parameters:
         - name: tgl_mulai
@@ -611,6 +611,8 @@ paths:
                     bahan_bakar: bensin
                     tarif: &id001
                       dengan_sopir: 650000
+                      dengan_sopir_manual: 650000
+                      dengan_sopir_matic: null
                       lepas_kunci_manual: 300000
                       lepas_kunci_matic: null
                     transmisi_tersedia: &id004
@@ -624,6 +626,9 @@ paths:
                       - https://contoh.id/brio-2.jpg
                     rating_rata: 4.8
                     sisa_unit: 2
+                    sisa_per_transmisi:
+                      manual: 2
+                      matic: 0
                   - id: 2
                     nama: Avanza
                     merk: Toyota
@@ -637,6 +642,9 @@ paths:
                     foto: *id002
                     rating_rata: 4.8
                     sisa_unit: 1
+                    sisa_per_transmisi:
+                      manual: 1
+                      matic: 0
         "422":
           $ref: "#/components/responses/Validation"
   /api/v1/katalog/tipe/{id}:
@@ -644,7 +652,7 @@ paths:
       tags:
         - Katalog
       summary: Detail tipe
-      description: "Bentuk sama dengan elemen daftar (tarif, transmisi_tersedia, thumbnail dengan cadangan galeri, galeri, foto, sisa_unit), ditambah review. Dengan tgl_mulai dan durasi (keduanya), sisa_unit, transmisi_tersedia, dan tarif.lepas_kunci_* dihitung untuk rentang itu (mis. matic sudah dipesan pada tanggal beririsan: transmisi_tersedia [manual], tarif.lepas_kunci_matic null). Tanpa tanggal: sisa_unit null, transmisi_tersedia hanya melihat unit aktif dan tarif."
+      description: "Bentuk sama dengan elemen daftar (tarif, transmisi_tersedia, thumbnail dengan cadangan galeri, galeri, foto, sisa_unit, sisa_per_transmisi), ditambah review. Dengan tgl_mulai dan durasi (keduanya), sisa_unit, transmisi_tersedia, tarif.dengan_sopir_manual, tarif.dengan_sopir_matic, dan tarif.lepas_kunci_* dihitung untuk rentang itu (mis. matic sudah dipesan pada tanggal beririsan: transmisi_tersedia [manual], tarif.lepas_kunci_matic null). Tanpa tanggal: sisa_unit dan sisa_per_transmisi null, transmisi_tersedia hanya melihat unit aktif dan tarif."
       security: []
       parameters:
         - name: id
@@ -697,6 +705,9 @@ paths:
                   foto: *id002
                   rating_rata: 4.8
                   sisa_unit: 2
+                  sisa_per_transmisi:
+                    manual: 2
+                    matic: 0
                   review:
                     - nama: Budi
                       rating: 5
@@ -778,7 +789,7 @@ paths:
                 message: Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain.
                 code: UNIT_TIDAK_TERSEDIA
         "422":
-          description: "Validasi (VALIDASI_GAGAL); TRANSMISI_TIDAK_TERSEDIA (lepas kunci: tipe masih punya unit kosong pada rentang itu tetapi bukan transmisi yang dipilih; tipe penuh tetap 409 UNIT_TIDAK_TERSEDIA); atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
+          description: "Validasi (VALIDASI_GAGAL); TRANSMISI_TIDAK_TERSEDIA (semua jenis sewa: tipe masih punya unit kosong pada rentang itu tetapi bukan transmisi yang dipilih; tipe penuh tetap 409 UNIT_TIDAK_TERSEDIA); atau TOTAL_MELEBIHI_BATAS (tarif x durasi di atas RENTAL_MAKS_TOTAL_BIAYA, bawaan 300.000.000) dan DURASI_MELEBIHI_BATAS. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil."
           content:
             application/json:
               schema:
@@ -956,7 +967,7 @@ paths:
                 message: Pembayaran tidak diterima dalam 1 jam
                 code: PEMBAYARAN_KEDALUWARSA
         "422":
-          description: "TOTAL_MELEBIHI_BATAS: total_biaya pesanan melebihi RENTAL_MAKS_TOTAL_BIAYA; Midtrans tidak dipanggil, percobaan ditandai gagal. TRANSMISI_TIDAK_TERSEDIA (lepas kunci): unit kosong yang tersisa pada rentang pesanan bukan transmisi pesanan (pesanan ini sendiri tidak dihitung); tipe penuh dijawab 409 UNIT_TIDAK_TERSEDIA. Tidak ada percobaan baru"
+          description: "TOTAL_MELEBIHI_BATAS: total_biaya pesanan melebihi RENTAL_MAKS_TOTAL_BIAYA; Midtrans tidak dipanggil, percobaan ditandai gagal. TRANSMISI_TIDAK_TERSEDIA: unit kosong yang tersisa pada rentang pesanan bukan transmisi pesanan (pesanan ini sendiri tidak dihitung); tipe penuh dijawab 409 UNIT_TIDAK_TERSEDIA. Tidak ada percobaan baru"
           content:
             application/json:
               schema:
@@ -1103,7 +1114,7 @@ paths:
                 message: Pesanan tidak ditemukan
                 code: TIDAK_DITEMUKAN
         "409":
-          description: "STATUS_TIDAK_VALID (bukan berjalan), PERPANJANGAN_MENUNGGU, UNIT_TIDAK_TERSEDIA, SOPIR_TIDAK_TERSEDIA (dengan sopir). Lepas kunci: unit kosong di hari tambahan bukan transmisi pesanan: 422 TRANSMISI_TIDAK_TERSEDIA"
+          description: "STATUS_TIDAK_VALID (bukan berjalan), PERPANJANGAN_MENUNGGU, UNIT_TIDAK_TERSEDIA, SOPIR_TIDAK_TERSEDIA (dengan sopir). Unit kosong di hari tambahan bukan transmisi unit yang dipegang: 422 TRANSMISI_TIDAK_TERSEDIA"
           content:
             application/json:
               schema:
@@ -1601,7 +1612,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Daftar plat bebas untuk Serahkan unit
-      description: Disaring sistem. Karena jatah dijamin database transaction, daftar tidak kosong untuk pesanan yang sudah dibayar; jika kosong itu kesalahan admin.
+      description: Disaring sistem, hanya unit bertipe dan bertransmisi sama dengan pesanan (pesanan lama tanpa transmisi - semua transmisi). Karena jatah dijamin database transaction, daftar tidak kosong untuk pesanan yang sudah dibayar; jika kosong itu kesalahan admin.
       security:
         - bearerAuth: []
       parameters:
@@ -1619,6 +1630,7 @@ paths:
                     - id: 3
                       plat_nomor: N 1234 AB
                       warna: Putih
+                      transmisi: manual
                       km_terakhir: 45800
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -1636,7 +1648,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Serahkan unit
-      description: "Status harus dikonfirmasi. HANYA menerima multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Untuk lepas_kunci, tiap item jaminan fisik wajib berupa foto di foto_jaminan[item] (jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat): malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, motor_stnk; luar_malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, booking_transportasi, booking_hotel. Foto yang kurang menolak serah terima dengan 422 per item dan status pesanan tidak berubah. Dengan sopir: tanpa jaminan, tanpa foto jaminan, tetapi odometer_awal wajib."
+      description: "Status harus dikonfirmasi. HANYA menerima multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Untuk lepas_kunci, tiap item jaminan fisik wajib berupa foto di foto_jaminan[item] (jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat): malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, motor_stnk; luar_malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, booking_transportasi, booking_hotel. Foto yang kurang menolak serah terima dengan 422 per item dan status pesanan tidak berubah. Dengan sopir: tanpa jaminan, tanpa foto jaminan. Odometer awal otomatis dari km_terakhir unit untuk semua jenis sewa (tidak dikirim). Unit yang transmisinya berbeda dengan pesanan ditolak 422 di errors.id_kendaraan."
       security:
         - bearerAuth: []
       parameters:
@@ -2047,7 +2059,8 @@ paths:
                     tahun: 2022
                     kursi: 5
                     bahan_bakar: bensin
-                    harga_sopir_per_hari: 650000
+                    harga_sopir_manual: 650000
+                    harga_sopir_matic: 700000
                     harga_lepas_kunci_manual: 300000
                     harga_lepas_kunci_matic: 350000
                     thumbnail: null
@@ -2177,7 +2190,7 @@ paths:
       tags:
         - Admin - Tipe
       summary: Ubah tipe
-      description: 'multipart/form-data, foto opsional, tanpa field _method (tidak ada PUT). Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total foto galeri per tipe maksimal 5 (RENTAL_MAKS_FOTO_TIPE; lebih dari itu 422: penuh = "Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah."; masih ada sisa tetapi kelebihan = "Foto tinggal bisa ditambah {sisa} lagi (sudah ada {ada}, maksimal 5)."; tidak ada yang berubah). Tanpa foto atau kolom foto kosong, foto lama dibiarkan. Untuk menghapus satu foto gunakan DELETE /admin/tipe/{id}/foto/{id_foto}. Tarif yang dikosongkan berarti jenis sewa itu tidak ditawarkan; minimal satu tarif terisi. Tarif baru hanya berlaku untuk pesanan baru. Untuk membuat tipe baru gunakan POST /admin/tipe. nama dan merk dirapikan otomatis dan kombinasinya harus unik tanpa peka huruf besar kecil (tipe itu sendiri diabaikan); bentrok dengan tipe lain dijawab 422 TIPE_SUDAH_ADA, dan bentrok dengan tipe di tempat sampah 422 TIPE_ADA_DI_SAMPAH (lihat POST /admin/tipe).'
+      description: 'multipart/form-data, foto opsional, tanpa field _method (tidak ada PUT). Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total foto galeri per tipe maksimal 5 (RENTAL_MAKS_FOTO_TIPE; lebih dari itu 422: penuh = "Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah."; masih ada sisa tetapi kelebihan = "Foto tinggal bisa ditambah {sisa} lagi (sudah ada {ada}, maksimal 5)."; tidak ada yang berubah). Tanpa foto atau kolom foto kosong, foto lama dibiarkan. Untuk menghapus satu foto gunakan DELETE /admin/tipe/{id}/foto/{id_foto}. Tarif yang dikosongkan berarti jenis sewa dan transmisi itu tidak ditawarkan; harga_sopir_manual dan harga_sopir_matic wajib dikirim walau kosong; minimal satu tarif terisi. Tarif baru hanya berlaku untuk pesanan baru. Untuk membuat tipe baru gunakan POST /admin/tipe. nama dan merk dirapikan otomatis dan kombinasinya harus unik tanpa peka huruf besar kecil (tipe itu sendiri diabaikan); bentrok dengan tipe lain dijawab 422 TIPE_SUDAH_ADA, dan bentrok dengan tipe di tempat sampah 422 TIPE_ADA_DI_SAMPAH (lihat POST /admin/tipe).'
       security:
         - bearerAuth: []
       parameters:
@@ -2209,7 +2222,8 @@ paths:
                   tahun: 2022
                   kursi: 5
                   bahan_bakar: bensin
-                  harga_sopir_per_hari: 650000
+                  harga_sopir_manual: 650000
+                  harga_sopir_matic: 700000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
                   thumbnail: null
@@ -2273,7 +2287,8 @@ paths:
                   tahun: 2022
                   kursi: 5
                   bahan_bakar: bensin
-                  harga_sopir_per_hari: 650000
+                  harga_sopir_manual: 650000
+                  harga_sopir_matic: 700000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
                   thumbnail: http://127.0.0.1:8000/storage/tipe/1/thumbnail/kartu.webp
@@ -2335,7 +2350,8 @@ paths:
                   tahun: 2022
                   kursi: 5
                   bahan_bakar: bensin
-                  harga_sopir_per_hari: 650000
+                  harga_sopir_manual: 650000
+                  harga_sopir_matic: 700000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
                   thumbnail: null
@@ -2393,7 +2409,8 @@ paths:
                   tahun: 2022
                   kursi: 5
                   bahan_bakar: bensin
-                  harga_sopir_per_hari: 650000
+                  harga_sopir_manual: 650000
+                  harga_sopir_matic: 700000
                   harga_lepas_kunci_manual: 300000
                   harga_lepas_kunci_matic: 350000
                   thumbnail: null
@@ -3375,7 +3392,8 @@ components:
         no_hp:
           type: string
           example: "081234567890"
-          pattern: ^(\+62|62|0)8[1-9][0-9]{6,11}$
+          pattern: ^(62|0)8[1-9][0-9]{6,11}$
+          description: Hanya angka (tanpa +, spasi, atau tanda hubung)
         provinsi:
           type: string
           example: Jawa Timur
@@ -3465,7 +3483,7 @@ components:
             - manual
             - matic
           example: manual
-          description: Wajib untuk lepas_kunci
+          description: Wajib untuk semua jenis sewa. Tarif kedua jenis sewa mengikuti transmisi
         setuju_syarat_jaminan:
           type: boolean
           example: true
@@ -3473,6 +3491,7 @@ components:
       required:
         - id_tipe
         - jenis_sewa
+        - transmisi
         - tgl_mulai
         - durasi
         - jam_serah
@@ -3516,12 +3535,7 @@ components:
         id_kendaraan:
           type: integer
           example: 3
-          description: Harus ada di daftar unit dari endpoint unit-tersedia
-        odometer_awal:
-          type: integer
-          minimum: 0
-          example: 45800
-          description: "Wajib untuk dengan_sopir (saran: km_terakhir unit yang dipilih, boleh diubah). Untuk lepas_kunci diabaikan: diambil otomatis dari km_terakhir unit."
+          description: Harus ada di daftar unit dari endpoint unit-tersedia (tipe dan transmisi sama dengan pesanan)
         catatan_kondisi:
           type: string
           example: Ada baret halus di kap
@@ -3893,12 +3907,20 @@ components:
             - bensin
             - diesel
           example: bensin
-        harga_sopir_per_hari:
+        harga_sopir_manual:
           type: integer
           example: 650000
+          nullable: true
           minimum: 1
           maximum: 10000000
-          description: "Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
+          description: "Wajib dikirim, boleh kosong (kosong = tidak ditawarkan). Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
+        harga_sopir_matic:
+          type: integer
+          example: 700000
+          nullable: true
+          minimum: 1
+          maximum: 10000000
+          description: "Wajib dikirim, boleh kosong (kosong = tidak ditawarkan). Maksimal RENTAL_MAKS_TARIF_PER_HARI (bawaan 10.000.000); di atasnya 422 \"Tarif maksimal Rp 10.000.000 per hari\""
         harga_lepas_kunci_manual:
           type: integer
           example: 300000
@@ -3924,7 +3946,9 @@ components:
         - tahun
         - kursi
         - bahan_bakar
-      description: 'Tarif minimal 1 (0 sama dengan tidak ditawarkan). Foto: pilih berkas gambar, maksimal 5. Kalau tidak mengunggah foto, hapus item "string" bawaan Swagger di kolom foto.'
+        - harga_sopir_manual
+        - harga_sopir_matic
+      description: 'Tarif minimal 1 (kosong berarti tidak ditawarkan). Foto: pilih berkas gambar, maksimal 5. Kalau tidak mengunggah foto, hapus item "string" bawaan Swagger di kolom foto.'
     UnitForm:
       type: object
       description: "Form untuk POST /admin/unit (multipart/form-data) dan PUT /admin/unit/{id} (x-www-form-urlencoded). Objek detail diratakan dengan kurung siku. Kolom opsional boleh dikosongkan. Tahun tidak lagi dikirim di sini (atribut tipe); field tahun yang terkirim diabaikan."
@@ -4059,6 +4083,8 @@ components:
         no_hp:
           type: string
           example: "081234567890"
+          pattern: ^(62|0)8[1-9][0-9]{6,11}$
+          description: Hanya angka (tanpa +, spasi, atau tanda hubung)
         provinsi:
           type: string
           example: Jawa Timur

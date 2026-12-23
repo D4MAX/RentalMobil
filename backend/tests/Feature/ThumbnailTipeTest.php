@@ -44,7 +44,7 @@ class ThumbnailTipeTest extends TestCase
     {
         $this->app['auth']->forgetGuards();
         $id = $this->withToken($this->token)->post('/api/v1/admin/tipe', [
-            'nama' => 'Brio', 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin', 'harga_lepas_kunci_manual' => 300000,
+            'nama' => 'Brio', 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin', 'harga_sopir_manual' => '', 'harga_sopir_matic' => '', 'harga_lepas_kunci_manual' => 300000,
             'foto' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
         ], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.thumbnail', null)->json('data.id');
         Kendaraan::create(['id_tipe' => $id, 'plat_nomor' => 'N 1 AB', 'warna' => 'Putih', 'transmisi' => 'manual', 'status' => 'tersedia']);
@@ -136,7 +136,7 @@ class ThumbnailTipeTest extends TestCase
     {
         $this->app['auth']->forgetGuards();
         $id = $this->withToken($this->token)->post('/api/v1/admin/tipe', [
-            'nama' => 'Ayla', 'merk' => 'Daihatsu', 'tahun' => 2021, 'kursi' => 5, 'bahan_bakar' => 'bensin', 'harga_lepas_kunci_manual' => 250000,
+            'nama' => 'Ayla', 'merk' => 'Daihatsu', 'tahun' => 2021, 'kursi' => 5, 'bahan_bakar' => 'bensin', 'harga_sopir_manual' => '', 'harga_sopir_matic' => '', 'harga_lepas_kunci_manual' => 250000,
         ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
         $this->unggah($id, UploadedFile::fake()->image('t.jpg'))->assertOk();
         $thumb = TipeKendaraan::find($id)->thumbnail_path;

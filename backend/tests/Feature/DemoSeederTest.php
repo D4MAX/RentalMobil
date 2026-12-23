@@ -26,6 +26,8 @@ class DemoSeederTest extends TestCase
             $this->assertSame(0, $nilai->filter(fn ($v) => $v === null || trim($v) === '')->count(), "{$kolom} terisi semua");
             $this->assertCount(5, $nilai->unique(), "{$kolom} unik");
         }
+        $brio = TipeKendaraan::where('nama', 'Brio')->first();
+        $this->assertEquals([650000, 700000], [$brio->harga_sopir_manual, $brio->harga_sopir_matic]);
         $this->assertSame('MHDEMON1234AB', Kendaraan::where('plat_nomor', 'N 1234 AB')->first()->detail->no_rangka);
     }
 

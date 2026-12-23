@@ -32,7 +32,7 @@ trait BuatDataPemesanan
             $nama = "{$dasar} {$n}";
         }
         $t = TipeKendaraan::create(['nama' => $nama, 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
+            'harga_sopir_manual' => 650000, 'harga_sopir_matic' => 700000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
         for ($i = 0; $i < $unit; $i++) {
             Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => "N {$t->id_tipe}{$i} AB",
                 'warna' => 'Putih', 'transmisi' => 'manual', 'status' => 'tersedia']);

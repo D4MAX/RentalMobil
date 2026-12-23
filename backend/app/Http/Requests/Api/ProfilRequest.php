@@ -28,7 +28,7 @@ class ProfilRequest extends ApiRequest
 
         return [
             'nama' => ['sometimes', 'required', 'string', 'max:100'],
-            'no_hp' => ['sometimes', 'required', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
+            'no_hp' => ['sometimes', 'required', 'bail', 'not_regex:/[^0-9]/', 'regex:/^(62|0)8[1-9][0-9]{6,11}$/'],
             'provinsi' => ['sometimes', 'required', 'string', 'max:100'],
             'kota' => ['sometimes', 'required', 'string', 'max:100'],
         ] + $foto;
@@ -40,6 +40,7 @@ class ProfilRequest extends ApiRequest
             'nama.required' => 'Nama wajib diisi',
             'nama.max' => 'Nama maksimal 100 karakter',
             'no_hp.required' => 'Nomor telepon atau WhatsApp wajib diisi',
+            'no_hp.not_regex' => 'Nomor WhatsApp hanya boleh berisi angka',
             'no_hp.regex' => 'Nomor telepon atau WhatsApp tidak valid',
             'provinsi.required' => 'Provinsi wajib diisi',
             'kota.required' => 'Kota wajib diisi',

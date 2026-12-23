@@ -64,7 +64,7 @@ Mendaftarkan user. Akun baru dibuat **setelah** email diverifikasi. Admin tidak 
 |---|---|
 | `nama` | wajib, maks 100 |
 | `email` | wajib, format email, unik |
-| `no_hp` | wajib, nomor telepon atau WhatsApp Indonesia (hanya data kontak) |
+| `no_hp` | wajib, nomor WhatsApp Indonesia, **hanya angka** (tanpa `+`, spasi, atau tanda hubung; selain itu 422 "Nomor WhatsApp hanya boleh berisi angka"), diawali `08` (9 sampai 14 digit) atau `628` (10 sampai 15 digit). Hanya data kontak |
 | `provinsi`, `kota` | wajib, dipilih dari daftar wilayah (daftar disimpan di tampilan, server menghitung kategorinya) |
 | `password` | wajib, minimal 8 karakter dan ada angka, ada `password_confirmation` |
 
@@ -137,21 +137,25 @@ Daftar tipe yang tersedia pada tanggal yang dipilih.
 ```json
 {"data": [{
   "id": 1, "nama": "Brio", "merk": "Honda", "tahun": 2023, "kursi": 5, "bahan_bakar": "bensin",
-  "tarif": {"dengan_sopir": 650000, "lepas_kunci_manual": 300000, "lepas_kunci_matic": null},
+  "tarif": {"dengan_sopir": 650000, "dengan_sopir_manual": 650000, "dengan_sopir_matic": null, "lepas_kunci_manual": 300000, "lepas_kunci_matic": null},
   "transmisi_tersedia": ["manual"],
   "thumbnail": "https://.../tipe/1/thumbnail/kartu.webp",
   "galeri": ["https://.../brio-1.jpg", "https://.../brio-2.jpg"],
-  "foto": ["https://.../brio-1.jpg", "https://.../brio-2.jpg"], "rating_rata": 4.8, "sisa_unit": 2
+  "foto": ["https://.../brio-1.jpg", "https://.../brio-2.jpg"], "rating_rata": 4.8, "sisa_unit": 2,
+  "sisa_per_transmisi": {"manual": 2, "matic": 0}
 }]}
 ```
 Tipe dengan `sisa_unit = 0` tidak ditampilkan. Aturan menghitung `sisa_unit` ada di bagian 12.
 - `transmisi_tersedia`: transmisi yang bisa dipesan lepas kunci pada rentang `tgl_mulai` sampai `tgl_mulai + durasi - 1`, yaitu yang tarifnya diisi **dan** masih punya sisa unit transmisi itu pada rentang tersebut: unit aktif (status `tersedia`, tidak terhapus) dikurangi pesanan yang menahan unit (menunggu pembayaran yang belum lewat batas, dikonfirmasi, berjalan, pengajuan pembatalan), dengan aturan yang sama dengan pemeriksaan saat memesan (bagian 12 no. 1). Urut abjad, `[]` bila tidak ada. Contoh: 1 unit matic dan 1 manual, matic sudah dikonfirmasi pada tanggal beririsan: `["manual"]` dan `tarif.lepas_kunci_matic: null`. Tanpa tanggal (hanya mungkin di detail tipe): hanya melihat unit aktif dan tarif.
-- `tarif.lepas_kunci_manual` / `tarif.lepas_kunci_matic` bernilai `null` bila transmisi itu tidak ada di `transmisi_tersedia`. `tarif.dengan_sopir` tidak terpengaruh transmisi.
+- `tarif.lepas_kunci_manual` / `tarif.lepas_kunci_matic` bernilai `null` bila transmisi itu tidak ada di `transmisi_tersedia`.
+- `tarif.dengan_sopir_manual` / `tarif.dengan_sopir_matic`: tarif sewa dengan sopir per transmisi. `null` berarti transmisi itu tidak bisa dipesan dengan sopir: tarifnya kosong atau tidak ada sisa unitnya (aturan stok sama dengan lepas kunci). Pilihan transmisi dan harga di form pesan memakai dua field ini.
+- `tarif.dengan_sopir` (dipertahankan untuk tampilan lama): tarif sopir terendah tipe itu tanpa melihat stok, `null` bila keduanya kosong. Hanya cocok untuk teks "mulai dari", **bukan** dasar tagihan.
+- `sisa_per_transmisi`: `{"manual": n, "matic": n}`, sisa unit tiap transmisi pada rentang tanggal (bagian 12 no. 1), berlaku untuk kedua jenis sewa dan tidak terpengaruh filter `transmisi` maupun tarif. Kedua kunci selalu ada. Dipakai tampilan untuk menyembunyikan transmisi yang sisanya 0, untuk kedua jenis sewa. `null` tanpa tanggal (hanya mungkin di detail tipe).
 - `thumbnail`: URL gambar kartu katalog. Thumbnail khusus tipe (terpisah dari galeri, lihat bagian 8); bila belum ada, cadangan foto galeri pertama; bila galeri juga kosong, `null`.
 - `galeri`: URL foto galeri tipe (`tipe_foto`, urut `urutan`), tanpa thumbnail khusus; `[]` bila kosong. `foto`: isi sama dengan `galeri`, dipertahankan untuk tampilan lama.
 
 ### GET `/katalog/tipe/{id}`
-Query sama dengan daftar, semuanya opsional: `tgl_mulai` dan `durasi` (keduanya harus diisi agar dipakai; aturan validasi sama). Dengan tanggal, `sisa_unit`, `transmisi_tersedia`, dan `tarif.lepas_kunci_*` dihitung untuk rentang itu (form pesan wajib mengirimnya agar transmisi yang sudah diambil tidak ditawarkan); tanpa tanggal `sisa_unit` bernilai `null` dan `transmisi_tersedia` hanya melihat unit aktif. **200:** bentuk sama dengan satu elemen daftar (`tarif`, `transmisi_tersedia`, `thumbnail` dengan cadangan yang sama, `galeri`, `foto`, `sisa_unit`), ditambah `review` (hanya yang `tampil_di_katalog = true`: `rating`, `komentar`, `nama`, `tgl_review`).
+Query sama dengan daftar, semuanya opsional: `tgl_mulai` dan `durasi` (keduanya harus diisi agar dipakai; aturan validasi sama). Dengan tanggal, `sisa_unit`, `sisa_per_transmisi`, `transmisi_tersedia`, `tarif.dengan_sopir_manual`, `tarif.dengan_sopir_matic`, dan `tarif.lepas_kunci_*` dihitung untuk rentang itu (form pesan wajib mengirimnya agar transmisi yang sudah diambil tidak ditawarkan); tanpa tanggal `sisa_unit` dan `sisa_per_transmisi` bernilai `null` dan `transmisi_tersedia` hanya melihat unit aktif. **200:** bentuk sama dengan satu elemen daftar (`tarif`, `transmisi_tersedia`, `thumbnail` dengan cadangan yang sama, `galeri`, `foto`, `sisa_unit`, `sisa_per_transmisi`), ditambah `review` (hanya yang `tampil_di_katalog = true`: `rating`, `komentar`, `nama`, `tgl_review`).
 
 ### GET `/info`
 **200:** `{"data": {"jam_operasional": "07.00-21.00", "alamat": "...", "telepon": "...", "email": "...", "batas_antar_gratis": "Tlogomas"}}`.
@@ -172,7 +176,7 @@ Membuat pesanan berstatus `menunggu_pembayaran` dan transaksi Midtrans.
 | `lokasi_jemput` | wajib untuk `dengan_sopir`; untuk `lepas_kunci` wajib hanya jika `diantar` (alamat bebas), kosong jika `ambil_di_kantor` |
 | `catatan` | opsional |
 | `setuju_syarat` | wajib `true` (semua jenis sewa) |
-| `transmisi` | wajib untuk `lepas_kunci` |
+| `transmisi` | wajib untuk **semua** jenis sewa: `manual` atau `matic` (422 "Transmisi wajib dipilih"). Tarif kedua jenis sewa mengikuti transmisi. Transmisi yang tarifnya kosong untuk jenis sewa itu: 422 `errors.transmisi` "Tipe ini tidak melayani pilihan tersebut" |
 | `setuju_syarat_jaminan` | wajib `true` untuk `lepas_kunci` |
 | `tujuan` | wajib untuk `dengan_sopir`, teks bebas maks 1000 karakter (boleh lebih dari satu tujuan), tanpa pembatasan wilayah. Tampil di detail pesanan user dan admin (`data.tujuan`). Biaya luar kota tidak dihitung saat memesan: ditentukan admin saat pengembalian lewat `biaya_tambahan[lainnya]` |
 
@@ -181,7 +185,7 @@ Urutan pemeriksaan (galat pertama yang kena dikembalikan):
 2. 422 `DURASI_MELEBIHI_BATAS` (durasi di atas `maks_durasi`, pengaman di service) dan 422 `TOTAL_MELEBIHI_BATAS`: tarif x durasi melebihi `config('rental.maks_total_biaya')` (bawaan 300.000.000; env `RENTAL_MAKS_TOTAL_BIAYA`), mis. tipe lama bertarif tidak wajar. Ditolak sebelum pesanan disimpan dan sebelum Midtrans dipanggil (tanpa batas ini Midtrans menolak `gross_amount` di atas 99.999.999.999 dan pemesan mendapat 502).
 3. 409 `TAGIHAN_BELUM_LUNAS`: user masih punya tagihan tambahan belum lunas.
 4. 409 `PESANAN_MENUNGGU_ADA`: user sudah punya satu pesanan `menunggu_pembayaran`.
-5. 409 `UNIT_TIDAK_TERSEDIA`: "Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain." (tipe penuh). Lepas kunci lalu diperiksa khusus transmisi yang dipilih (bagian 12 no. 1): tipe masih punya unit kosong tetapi bukan transmisi itu (tidak ada unit transmisi itu sama sekali, atau semuanya sudah dipesan) dijawab **422** `TRANSMISI_TIDAK_TERSEDIA`: "Transmisi matic sudah tidak tersedia untuk tanggal ini, silakan pilih manual atau ubah tanggal." (transmisi lain disebut hanya bila masih punya unit pada rentang itu dan tarifnya diisi; selain itu "..., silakan ubah tanggal."). Bayar ulang memakai "untuk tanggal pesanan ini, silakan buat pesanan baru dengan transmisi atau tanggal lain", perpanjang "untuk hari tambahan tersebut, silakan kurangi jumlah hari atau hubungi admin".
+5. 409 `UNIT_TIDAK_TERSEDIA`: "Mobil ini sudah habis dipesan untuk tanggal ini, silakan ubah tanggal atau pilih mobil lain." (tipe penuh). Lalu diperiksa khusus transmisi yang dipilih (bagian 12 no. 1): tipe masih punya unit kosong tetapi bukan transmisi itu (tidak ada unit transmisi itu sama sekali, atau semuanya sudah dipesan) dijawab **422** `TRANSMISI_TIDAK_TERSEDIA`: "Transmisi matic sudah tidak tersedia untuk tanggal ini, silakan pilih manual atau ubah tanggal." (transmisi lain disebut hanya bila masih punya unit pada rentang itu dan tarifnya untuk jenis sewa itu diisi; selain itu "..., silakan ubah tanggal."). Bayar ulang memakai "untuk tanggal pesanan ini, silakan buat pesanan baru dengan transmisi atau tanggal lain", perpanjang "untuk hari tambahan tersebut, silakan kurangi jumlah hari atau hubungi admin".
 6. 409 `SOPIR_TIDAK_TERSEDIA`: jumlah sopir tidak cukup (hanya jika pengaturan jumlah sopir terisi).
 
 **201:**
@@ -221,12 +225,12 @@ Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditamp
 
 ### POST `/pemesanan/{id}/pembayaran`
 Mengembalikan `snap_token` baru untuk pesanan `menunggu_pembayaran` yang belum lewat `batas_pembayaran` (tombol Bayar sekarang).
-- **200:** `{"data": {"snap_token": "...", "batas_pembayaran": "..."}}`. **409** `PEMBAYARAN_KEDALUWARSA` jika sudah lewat. **422** `TOTAL_MELEBIHI_BATAS` bila `total_biaya` pesanan (mis. pesanan lama dari tarif tidak wajar) melebihi `maks_total_biaya`: Midtrans tidak dipanggil, percobaan ditandai `gagal`, pesanan tetap menunggu sampai kedaluwarsa. Lepas kunci: unit diperiksa ulang pada rentang pesanan (mis. unit dinonaktifkan admin selama menunggu; pesanan ini sendiri tidak dihitung): 409 `UNIT_TIDAK_TERSEDIA` bila tipe penuh pada rentang itu (seperti dulu); **422** `TRANSMISI_TIDAK_TERSEDIA` bila tipe masih punya unit kosong tetapi bukan transmisi yang dipilih (tidak ada unit transmisi itu sama sekali, atau semuanya sudah dipesan), tanpa percobaan pembayaran baru.
+- **200:** `{"data": {"snap_token": "...", "batas_pembayaran": "..."}}`. **409** `PEMBAYARAN_KEDALUWARSA` jika sudah lewat. **422** `TOTAL_MELEBIHI_BATAS` bila `total_biaya` pesanan (mis. pesanan lama dari tarif tidak wajar) melebihi `maks_total_biaya`: Midtrans tidak dipanggil, percobaan ditandai `gagal`, pesanan tetap menunggu sampai kedaluwarsa. Unit diperiksa ulang pada rentang pesanan (kecuali pesanan lama tanpa transmisi) (mis. unit dinonaktifkan admin selama menunggu; pesanan ini sendiri tidak dihitung): 409 `UNIT_TIDAK_TERSEDIA` bila tipe penuh pada rentang itu (seperti dulu); **422** `TRANSMISI_TIDAK_TERSEDIA` bila tipe masih punya unit kosong tetapi bukan transmisi yang dipilih (tidak ada unit transmisi itu sama sekali, atau semuanya sudah dipesan), tanpa percobaan pembayaran baru.
 
 ### POST `/pemesanan/{id}/sinkron-pembayaran`
 Cadangan webhook (webhook tidak menjangkau localhost, atau telat/gagal di produksi). Body opsional: `{"transaction_id": "<dari callback Snap>"}` (huruf, angka, tanda hubung, maks 64; selain itu **422** `errors.transaction_id`). Untuk setiap pembayaran `sewa`/`perpanjangan` pesanan ini yang masih `menunggu`, server memanggil `GET {api_url}/v2/{order_id}/status` Midtrans (server key, sandbox atau produksi menurut `MIDTRANS_IS_PRODUCTION`) lalu menerapkan hasilnya lewat logika yang **sama** dengan `POST /webhook/midtrans` (bagian 7): `settlement` dan `capture` (fraud `accept`) menjadi lunas atau dikonfirmasi (termasuk pemeriksaan nominal dan jatah unit), `pending` tidak mengubah apa pun, `expire` membatalkan pesanan (perpanjangan: hanya pembayarannya gagal), `deny`/`cancel` menandai pembayaran gagal. Midtrans menjawab "transaksi tidak ada" (pelanggan belum memilih metode bayar): tidak ada perubahan. Idempoten: pembayaran yang sudah final (juga yang sudah diproses webhook) tidak ditanyakan lagi, jadi tidak ada efek ganda.
 - **DANA:** Get Status Midtrans untuk DANA hanya menerima `transaction_id`; dengan `order_id` Midtrans menjawab "Transaction doesn't exist" walau sudah settlement. Maka bila `order_id` tidak dikenal, server bertanya lagi memakai `transaction_id` (yang tersimpan, atau yang dikirim FE). Jawaban dipakai hanya bila `order_id` di jawaban Midtrans sama dengan pembayaran pesanan ini (id milik pesanan lain tidak berefek), lalu `transaction_id` disimpan di `pembayaran.transaction_id_midtrans` sehingga sinkron berikutnya tidak perlu mengirimnya lagi. FE wajib mengirim `result.transaction_id` dari callback `snap.pay` (`onSuccess`/`onPending`) pada sinkron pertama setelah membayar.
-- Hanya pemilik pesanan (role user). Pesanan milik akun lain atau tidak ada: **404**; admin: **403**. Throttle **10 per menit per akun** (**429**).
+- Hanya pemilik pesanan (role user). Pesanan milik akun lain atau tidak ada: **404**; admin: **403**. Throttle **10 per menit per akun** (**429**), cukup untuk pemanggilan otomatis tiap 15 detik (4 per menit) di dua tab.
 - **200:** bentuk sama persis dengan `GET /pemesanan/{id}` (status pesanan di `data.status`, pembayaran sewa di `data.pembayaran.status`, tombol di `data.aksi`), ditambah `meta.midtrans_terjangkau`:
 ```json
 {"data": {"id": 15, "nomor": "PSN-0015", "status": "dikonfirmasi", "...": "...",
@@ -238,7 +242,7 @@ Cadangan webhook (webhook tidak menjangkau localhost, atau telat/gagal di produk
 ### POST `/pemesanan/{id}/perpanjang`
 Perpanjang sewa: menambah durasi pada **pesanan yang sama**. Body: `tambah_hari` (bilangan bulat, 1 sampai `config('rental.maks_perpanjang_hari')`, bawaan 7; env `RENTAL_MAKS_PERPANJANG_HARI`; di luar itu 422).
 - Syarat: pesanan milik sendiri (selain itu 404), status `berjalan` (selain itu **409** `STATUS_TIDAK_VALID`), dan tidak ada perpanjangan lain yang menunggu pembayaran (**409** `PERPANJANGAN_MENUNGGU`).
-- Ketersediaan: hari tambahan (sehari setelah `tgl_kembali` sampai `tgl_kembali` baru) harus punya sisa unit tipe, dan sopir bila dengan sopir, terhadap pesanan lain yang dikonfirmasi, berjalan, pengajuan pembatalan, atau menunggu pembayaran yang belum lewat batas. Pesanan ini tidak dihitung di rentang itu: unitnya tetap dipegang. Gagal: **409** `UNIT_TIDAK_TERSEDIA` (tipe penuh) atau `SOPIR_TIDAK_TERSEDIA`; lepas kunci juga diperiksa khusus transmisi pesanan: **422** `TRANSMISI_TIDAK_TERSEDIA` bila unit kosong yang tersisa bukan transmisi itu.
+- Ketersediaan: hari tambahan (sehari setelah `tgl_kembali` sampai `tgl_kembali` baru) harus punya sisa unit tipe, dan sopir bila dengan sopir, terhadap pesanan lain yang dikonfirmasi, berjalan, pengajuan pembatalan, atau menunggu pembayaran yang belum lewat batas. Pesanan ini tidak dihitung di rentang itu: unitnya tetap dipegang. Gagal: **409** `UNIT_TIDAK_TERSEDIA` (tipe penuh) atau `SOPIR_TIDAK_TERSEDIA`; juga diperiksa khusus transmisi unit yang dipegang: **422** `TRANSMISI_TIDAK_TERSEDIA` bila unit kosong yang tersisa bukan transmisi itu.
 - Biaya = tarif harian pesanan x `tambah_hari`. Tarif harian = `total_biaya / durasi` (tarif saat pesanan dibuat; `durasi` dan `total_biaya` ikut bertambah tiap perpanjangan, jadi tarifnya tetap).
 - Membuat pembayaran `jenis = perpanjangan`, `status = menunggu`, kolom `tambah_hari`, `order_id` mengikuti pola `PSN-0015-{urut}-{acak}` (urutan dihitung bersama pembayaran sewa). Masa berlaku token = `batas_bayar_menit` (60 menit) sejak dibuat; sesudahnya perpanjangan itu tidak lagi dianggap menunggu.
 - **201:** `{"data": {"tambah_hari": 2, "jumlah": 600000, "tgl_kembali_baru": "2026-12-16", "batas_pembayaran": "...", "midtrans": {"snap_token": "...", "kode_pembayaran": "PSN-0015-2"}}}`. **422** `TOTAL_MELEBIHI_BATAS` bila tarif harian x `tambah_hari` melebihi `maks_total_biaya` (tanpa tagihan, Midtrans tidak dipanggil). **502** `PEMBAYARAN_GAGAL` bila Midtrans gagal (percobaan ditandai `gagal`, pesanan tidak berubah).
@@ -295,13 +299,13 @@ Pesanan `menunggu_pembayaran` yang lewat `batas_pembayaran`: pembayaran `gagal`,
 | `tahun` | wajib, bilangan bulat 1990 sampai tahun berjalan + 1. Atribut tipe, bukan unit; respons tipe (admin, katalog, tempat sampah) memuat `tahun` |
 | `kursi` | wajib, bilangan bulat |
 | `bahan_bakar` | wajib (`bensin`, `diesel`) |
-| `harga_sopir_per_hari`, `harga_lepas_kunci_manual`, `harga_lepas_kunci_matic` | minimal satu terisi; masing-masing bilangan bulat 1 sampai `config('rental.maks_tarif_per_hari')` (bawaan 10.000.000; env `RENTAL_MAKS_TARIF_PER_HARI`). Di atas itu **422** per kolom: "Tarif maksimal Rp 10.000.000 per hari" (berlaku untuk tambah dan ubah) |
+| `harga_sopir_manual`, `harga_sopir_matic`, `harga_lepas_kunci_manual`, `harga_lepas_kunci_matic` | minimal satu terisi; masing-masing bilangan bulat 1 sampai `config('rental.maks_tarif_per_hari')` (bawaan 10.000.000; env `RENTAL_MAKS_TARIF_PER_HARI`). Di atas itu **422** per kolom: "Tarif maksimal Rp 10.000.000 per hari" (berlaku untuk tambah dan ubah). Kosong berarti tidak ditawarkan. Kedua tarif sopir **wajib dikirim** walau kosong (422 "Tarif sopir manual wajib dikirim (kosongkan bila tidak ditawarkan)"), supaya form lama tidak mengosongkannya tanpa sengaja. `harga_sopir_per_hari` tidak lagi diterima atau dikembalikan |
 | `foto[]` | maksimal `config('rental.maks_foto_tipe')` berkas (bawaan 5; env `RENTAL_MAKS_FOTO_TIPE`), jpg atau png, maks 2 MB. Batas berlaku untuk total galeri: saat ubah, foto yang dikirim ditambahkan ke yang sudah ada. Thumbnail tidak dihitung. **422** `errors.foto`: "Foto maksimal 5 berkas.", "Foto tinggal bisa ditambah 1 lagi (sudah ada 4, maksimal 5).", atau "Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah." |
 
 - **Thumbnail katalog** terpisah dari galeri: satu berkas per tipe (kolom `tipe_kendaraan.thumbnail_path`), `tipe_foto` tetap galeri saja. Mengganti thumbnail tidak mengubah galeri, dan menambah atau menghapus foto galeri tidak mengubah thumbnail. Respons tipe admin memuat `thumbnail` (URL thumbnail khusus, `null` bila belum diunggah, **tanpa** cadangan galeri) dan `foto: [{"id", "url"}]` (galeri):
 ```json
 {"data": {"id": 1, "nama": "Brio", "merk": "Honda", "tahun": 2022, "kursi": 5, "bahan_bakar": "bensin",
-  "harga_sopir_per_hari": 650000, "harga_lepas_kunci_manual": 300000, "harga_lepas_kunci_matic": 350000,
+  "harga_sopir_manual": 650000, "harga_sopir_matic": 700000, "harga_lepas_kunci_manual": 300000, "harga_lepas_kunci_matic": 350000,
   "thumbnail": "https://.../storage/tipe/1/thumbnail/kartu.webp",
   "foto": [{"id": 8, "url": "https://.../storage/tipe/1/a.jpg"}], "jumlah_foto": 1, "jumlah_unit": 3}}
 ```
@@ -383,21 +387,19 @@ Body: `catatan_admin` (wajib dikirim, boleh `null`, maks 2000 karakter). **200.*
 ### GET `/admin/pemesanan/{id}/unit-tersedia`
 Untuk halaman Serahkan unit. **200:**
 ```json
-{"data": {"unit": [{"id": 3, "plat_nomor": "N 1234 AB", "warna": "Putih", "km_terakhir": 45800}],
+{"data": {"unit": [{"id": 3, "plat_nomor": "N 1234 AB", "warna": "Putih", "transmisi": "manual", "km_terakhir": 45800}],
           "jumlah": 1}}
 ```
-`unit` adalah unit tipe yang sama yang bebas pada tanggal sewa (disaring sistem). Karena jatah dijamin database transaction, daftar ini tidak pernah kosong untuk pesanan Dikonfirmasi yang sudah dibayar; jika kosong, itu kesalahan admin (mis. menandai unit tidak tersedia atau servis) dan tampilan menampilkan galat.
+`unit` adalah unit tipe dan transmisi yang sama dengan pesanan (pesanan lama tanpa transmisi: semua transmisi) yang bebas pada tanggal sewa (disaring sistem). Karena jatah dijamin database transaction, daftar ini tidak pernah kosong untuk pesanan Dikonfirmasi yang sudah dibayar; jika kosong, itu kesalahan admin (mis. menandai unit tidak tersedia atau servis) dan tampilan menampilkan galat.
 
 ### POST `/admin/pemesanan/{id}/serah-terima`
 Status harus `dikonfirmasi`. **Hanya `multipart/form-data`**; `application/json` dijawab **415** `FORMAT_TIDAK_DIDUKUNG`.
 
 | Field | Aturan |
 |---|---|
-| `id_kendaraan` | wajib, harus ada di daftar `unit` dari endpoint di atas |
+| `id_kendaraan` | wajib, harus ada di daftar `unit` dari endpoint di atas. Transmisi berbeda dengan pesanan: **422** `errors.id_kendaraan` "Unit N 1234 AB bertransmisi matic, sedangkan pesanan ini memesan manual. Pilih unit manual." Pesanan lama tanpa transmisi boleh memakai unit mana saja |
 | `catatan_kondisi` | opsional |
 | `foto_kondisi[]` | opsional (gambar, maks 5 MB per berkas, maks 10) |
-| **Khusus `dengan_sopir`** | |
-| `odometer_awal` | wajib, bilangan bulat minimal 0 (**422** "odometer awal wajib diisi"). Tampilan mengisi saran dari `km_terakhir` unit yang dipilih (`unit-tersedia`), boleh diubah admin |
 | **Khusus `lepas_kunci`** | |
 | `jaminan[dokumen_tambahan]` | wajib, jenis dokumen: `ktm`, `kk`, `npwp`, `bpjs`, `paspor` (butir c) |
 | `foto_jaminan[ktp_asli]`, `foto_jaminan[sim_c_asli]` | **berkas foto wajib** (butir a dan b) |
@@ -411,7 +413,7 @@ Status harus `dikonfirmasi`. **Hanya `multipart/form-data`**; `application/json`
 Foto jaminan: jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat (bukan publik). Foto yang kurang menolak serah terima dengan **422** per item (mis. `foto_jaminan.ktp_asli`: "Foto KTP asli wajib diunggah") dan status pesanan tidak berubah. Untuk `dengan_sopir` tidak ada jaminan dan tidak ada foto jaminan.
 
 - **200:** status `berjalan`, unit dianggap disewa, `jaminan.status = ditahan` (lepas kunci), tersimpan di `serah_terima`.
-`odometer_awal` untuk `lepas_kunci` tidak diisi admin (diabaikan bila dikirim): diambil otomatis dari `km_terakhir` unit (tercatat dari input unit, servis, dan pengembalian). Bila `RENTAL_BATASI_TANGGAL=true` (bawaan), serah terima sebelum `tgl_mulai` ditolak **409** `SERAH_TERIMA_BELUM_WAKTUNYA`.
+`odometer_awal` tidak diisi admin untuk semua jenis sewa (diabaikan bila dikirim): diambil otomatis dari `km_terakhir` unit (tercatat dari input unit, servis, dan pengembalian). Bila `RENTAL_BATASI_TANGGAL=true` (bawaan), serah terima sebelum `tgl_mulai` ditolak **409** `SERAH_TERIMA_BELUM_WAKTUNYA`.
 - **409** `UNIT_SUDAH_DIPAKAI`, **409** `STATUS_TIDAK_VALID`, **422** validasi.
 
 ### POST `/admin/pemesanan/{id}/pengembalian/preview`
@@ -547,7 +549,8 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
    - `kapasitas` = jumlah unit tipe dengan status `tersedia` (tidak `dalam_perawatan` atau `tidak_tersedia`).
    - `terpakai` = jumlah pesanan tipe yang rentangnya beririsan dengan status `menunggu_pembayaran` (yang belum lewat `batas_pembayaran`), `dikonfirmasi`, `berjalan`, atau `pengajuan_pembatalan`.
    - `sisa_unit = kapasitas - terpakai` (nilai minimum di antara semua hari pada rentang). Tersedia jika `sisa_unit >= 1`.
-   - Lepas kunci dengan transmisi T (pemesanan baru, bayar ulang, perpanjangan, webhook pembayaran terlambat; juga filter `transmisi` katalog): per hari `min(kapasitas_T - terpakai_T, kapasitas - terpakai)`, dengan `kapasitas_T` unit tersedia bertransmisi T dan `terpakai_T` pesanan lepas kunci bertransmisi T. Pesanan dengan sopir (transmisi `null`) boleh memakai unit mana saja, jadi hanya ikut di suku kedua.
+   - Per transmisi T, lepas kunci maupun dengan sopir (pemesanan baru, bayar ulang, perpanjangan, webhook pembayaran terlambat; juga `sisa_per_transmisi` dan filter `transmisi` katalog): per hari `min(kapasitas_T - terpakai_T, kapasitas - terpakai)`, dengan `kapasitas_T` unit tersedia bertransmisi T dan `terpakai_T` semua pesanan bertransmisi T. Pesanan yang sudah diserahkan dihitung menurut transmisi unitnya. Pesanan lama dengan sopir (transmisi `null`) yang belum diserahkan boleh memakai unit mana saja, jadi hanya ikut di suku kedua.
+   - `sisa_unit` tidak melebihi sisa manual + sisa matic: satu pesanan butuh transmisi yang sama selama seluruh rentang.
    - Untuk `dengan_sopir`, `jumlah_sopir` (pengaturan) juga dihitung dengan cara yang sama; pengaturan kosong berarti tidak dibatasi.
 2. **Tanggal kembali:** `tgl_kembali = tgl_mulai + durasi - 1`.
 3. **Biaya sewa:** `total_biaya = tarif_per_hari × durasi`; tarif dari tipe sesuai `jenis_sewa` dan `transmisi`.
@@ -555,7 +558,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 5. **Tagihan tambahan:** `denda + biaya_kekurangan_bbm + jumlah biaya kerusakan + jumlah biaya_tambahan`.
 6. **Status servis unit:** dari servis `selesai` terakhir. `perlu_servis` jika `km_terakhir >= km_berikutnya` atau hari ini `>= tgl_berikutnya`. `segera` jika sisa km `<= 1000` atau sisa hari `<= 30`. `aman` selain itu. Unit yang belum pernah diservis memakai patokan saat diinput: `km_berikutnya = km_awal + interval_km` (`km_awal` = kilometer saat unit dibuat, default 0) dan `tgl_berikutnya = tanggal unit dibuat + 6 bulan`; `servis_terakhir` tetap `null` dan `km_sejak_servis` dihitung dari `km_awal`. Setelah ada servis selesai, patokan pindah ke servis terakhir.
 7. **Batas pembatalan:** pengajuan hanya jika hari ini `<= tgl_mulai - 1 hari`.
-8. **Peringatan pesanan terdampak:** `kapasitas` tipe setelah unit dinonaktifkan atau diservis dibandingkan dengan jumlah pesanan `dikonfirmasi` (belum punya plat) yang beririsan pada tanggal yang sama; jika kurang, kembalikan `PESANAN_TERDAMPAK`.
+8. **Peringatan pesanan terdampak:** `kapasitas` tipe setelah unit dinonaktifkan atau diservis dibandingkan dengan jumlah pesanan `dikonfirmasi` (belum punya plat) yang beririsan pada tanggal yang sama; jika kurang, kembalikan `PESANAN_TERDAMPAK`. Diperiksa juga khusus transmisi unit itu: jumlah unit cukup tetapi bukan transmisi yang dipesan tetap memberi peringatan.
 
 ## 13. Catatan implementasi
 
@@ -605,7 +608,7 @@ Query sama. **200** `application/pdf` (periode, tabel, jumlah transaksi, total p
 | `TAGIHAN_BELUM_LUNAS` | 409 | user masih punya tagihan tambahan belum lunas (pesanan baru, atau review pesanan itu) |
 | `PESANAN_MENUNGGU_ADA` | 409 | sudah ada satu pesanan menunggu pembayaran |
 | `UNIT_TIDAK_TERSEDIA` | 409 | tidak ada unit tipe itu pada tanggal tersebut |
-| `TRANSMISI_TIDAK_TERSEDIA` | 422 | lepas kunci: tipe masih punya unit kosong, tetapi bukan transmisi yang dipilih (pesan baru, bayar ulang, perpanjang) |
+| `TRANSMISI_TIDAK_TERSEDIA` | 422 | semua jenis sewa: tipe masih punya unit kosong, tetapi bukan transmisi yang dipilih (pesan baru, bayar ulang, perpanjang) |
 | `SOPIR_TIDAK_TERSEDIA` | 409 | sopir tidak cukup pada tanggal itu |
 | `PEMBAYARAN_KEDALUWARSA` | 409 | lewat batas 1 jam |
 | `PERPANJANGAN_MENUNGGU` | 409 | sudah ada perpanjangan menunggu pembayaran (perpanjangan baru, atau penyelesaian oleh admin) |

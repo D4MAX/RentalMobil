@@ -60,6 +60,25 @@ class PemesananKonkurensiTest extends TestCase
         $this->assertSame(1, Pembayaran::count(), 'Pemesan yang kalah tidak boleh mendapat tagihan');
     }
 
+    /** Dengan sopir: stok dihitung per transmisi, jadi unit matic yang kosong tidak meloloskan dua pesanan manual. */
+    public function test_dua_permintaan_sopir_untuk_unit_manual_terakhir_hanya_satu_yang_berhasil(): void
+    {
+        $tipe = $this->buatTipe(unit: 1);
+        Kendaraan::create(['id_tipe' => $tipe->id_tipe, 'plat_nomor' => 'N 9 MT', 'warna' => 'Putih', 'transmisi' => 'matic', 'status' => 'tersedia']);
+        $spek = array_map(function (string $kode) use ($tipe) {
+            $s = $this->spekPesan($tipe, $kode);
+            $s['body'] = ['jenis_sewa' => 'dengan_sopir', 'lokasi_jemput' => 'Stasiun', 'tujuan' => 'Batu'] + $s['body'];
+
+            return $s;
+        }, ['p0', 'p1']);
+
+        $hasil = $this->jalankanBersamaan($spek);
+
+        $this->assertSame([201, 422], collect($hasil)->pluck('status')->sort()->values()->all(), json_encode($hasil));
+        $this->assertSame('TRANSMISI_TIDAK_TERSEDIA', collect($hasil)->firstWhere('status', 422)['body']['code'] ?? null);
+        $this->assertSame(1, Pemesanan::count());
+    }
+
     /** Skenario (b): 2 unit, 2 permintaan bersamaan => keduanya 201 (kunci tidak boleh menolak yang masih muat). */
     public function test_dua_permintaan_untuk_dua_unit_keduanya_berhasil(): void
     {
@@ -199,7 +218,7 @@ class PemesananKonkurensiTest extends TestCase
     private function buatTipe(int $unit): TipeKendaraan
     {
         $tipe = TipeKendaraan::create(['nama' => 'Terakhir', 'merk' => 'M', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 600000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
+            'harga_sopir_manual' => 600000, 'harga_sopir_matic' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
         for ($i = 0; $i < $unit; $i++) {
             Kendaraan::create(['id_tipe' => $tipe->id_tipe, 'plat_nomor' => "N {$i} AB",
                 'warna' => 'Putih', 'transmisi' => 'manual', 'status' => 'tersedia']);

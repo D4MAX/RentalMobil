@@ -14,7 +14,9 @@ class TipeKatalogResource extends JsonResource
         $foto = $this->foto->map(fn ($f) => Storage::disk('public')->url($f->path_foto))->values()->all();
         // Lepas kunci hanya untuk transmisi yang punya unit aktif DAN tarifnya diisi (transmisi_unit diisi KatalogController)
         $transmisi = array_values(array_filter($this->transmisi_unit ?? [],
-            fn ($t) => $t === 'matic' ? $this->harga_lepas_kunci_matic : $this->harga_lepas_kunci_manual));
+            fn ($t) => $this->{"harga_lepas_kunci_{$t}"}));
+        // Tarif hanya untuk transmisi yang punya unit (pada rentang tanggal bila ada); null = tidak bisa dipesan
+        $tarif = fn (string $jenis, string $t) => in_array($t, $this->transmisi_unit ?? [], true) ? $this->{"harga_{$jenis}_{$t}"} : null;
 
         return [
             'id' => $this->id_tipe,
@@ -24,9 +26,12 @@ class TipeKatalogResource extends JsonResource
             'kursi' => $this->kursi,
             'bahan_bakar' => $this->bahan_bakar,
             'tarif' => [
-                'dengan_sopir' => $this->harga_sopir_per_hari,
-                'lepas_kunci_manual' => in_array('manual', $transmisi, true) ? $this->harga_lepas_kunci_manual : null,
-                'lepas_kunci_matic' => in_array('matic', $transmisi, true) ? $this->harga_lepas_kunci_matic : null,
+                // Tarif sopir terendah tipe ini tanpa melihat stok; dipertahankan untuk FE lama, bukan dasar tagihan
+                'dengan_sopir' => collect([$this->harga_sopir_manual, $this->harga_sopir_matic])->filter()->min(),
+                'dengan_sopir_manual' => $tarif('sopir', 'manual'),
+                'dengan_sopir_matic' => $tarif('sopir', 'matic'),
+                'lepas_kunci_manual' => $tarif('lepas_kunci', 'manual'),
+                'lepas_kunci_matic' => $tarif('lepas_kunci', 'matic'),
             ],
             'transmisi_tersedia' => $transmisi,
             // Thumbnail khusus, cadangan foto galeri pertama, lalu null
@@ -35,6 +40,8 @@ class TipeKatalogResource extends JsonResource
             'foto' => $foto, // = galeri; dipertahankan untuk FE lama
             'rating_rata' => $this->rating_rata !== null ? round((float) $this->rating_rata, 1) : null,
             'sisa_unit' => $this->sisa_unit ?? null,
+            // Stok fisik per transmisi pada rentang tanggal, untuk kedua jenis sewa (null tanpa tanggal)
+            'sisa_per_transmisi' => $this->sisa_per_transmisi ?? null,
         ];
     }
 }

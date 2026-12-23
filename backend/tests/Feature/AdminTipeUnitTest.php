@@ -53,7 +53,7 @@ class AdminTipeUnitTest extends TestCase
     private function bodyTipe(array $ubah = []): array
     {
         return $ubah + ['nama' => 'Brio', 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000];
+            'harga_sopir_manual' => 650000, 'harga_sopir_matic' => 700000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000];
     }
 
     /** Nomor rangka, mesin, dan BPKB unik per plat (plat bawaan tetap MH4001, L15001, BPKB-001). */
@@ -90,7 +90,7 @@ class AdminTipeUnitTest extends TestCase
         $r = $this->panggil('GET', self::TIPE)->assertOk();
         $this->assertSame(['Avanza', 'Brio'], $r->json('data.*.nama'));
         $this->assertSame([3, 0], $r->json('data.*.jumlah_unit'));
-        $r->assertJsonPath('data.0.harga_sopir_per_hari', 650000)->assertJsonPath('data.0.jumlah_foto', 0);
+        $r->assertJsonPath('data.0.harga_sopir_manual', 650000)->assertJsonPath('data.0.harga_sopir_matic', 700000)->assertJsonPath('data.0.jumlah_foto', 0);
 
         $this->panggil('GET', self::TIPE."/{$a->id_tipe}")->assertOk()->assertJsonPath('data.id', $a->id_tipe)->assertJsonPath('data.jumlah_unit', 3);
         $this->panggil('GET', self::TIPE.'/9999')->assertNotFound()->assertJsonPath('code', 'TIDAK_DITEMUKAN');
@@ -140,15 +140,17 @@ class AdminTipeUnitTest extends TestCase
         $this->panggil('POST', self::TIPE, [])->assertStatus(422)->assertJsonPath('code', 'VALIDASI_GAGAL')
             ->assertJsonValidationErrors(['nama', 'merk', 'kursi', 'bahan_bakar']);
         // Minimal satu tarif
-        $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_per_hari' => null, 'harga_lepas_kunci_manual' => null, 'harga_lepas_kunci_matic' => null]))
-            ->assertStatus(422)->assertJsonValidationErrors('harga_sopir_per_hari');
+        $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_manual' => null, 'harga_sopir_matic' => null, 'harga_lepas_kunci_manual' => null, 'harga_lepas_kunci_matic' => null]))
+            ->assertStatus(422)->assertJsonPath('errors.harga_sopir_manual.0', 'Isi minimal satu tarif');
         // Satu tarif saja sudah cukup
-        $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_per_hari' => null, 'harga_lepas_kunci_matic' => null]))->assertCreated();
+        $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_manual' => null, 'harga_sopir_matic' => null, 'harga_lepas_kunci_matic' => null]))->assertCreated();
 
         // Tarif per hari maksimal config rental.maks_tarif_per_hari (bawaan 10 juta)
-        foreach (['harga_sopir_per_hari', 'harga_lepas_kunci_manual', 'harga_lepas_kunci_matic'] as $kolom) {
+        foreach (['harga_sopir_manual', 'harga_sopir_matic', 'harga_lepas_kunci_manual', 'harga_lepas_kunci_matic'] as $kolom) {
             $this->panggil('POST', self::TIPE, $this->bodyTipe([$kolom => 10000001]))->assertStatus(422)
                 ->assertJsonPath("errors.{$kolom}.0", 'Tarif maksimal Rp 10.000.000 per hari');
+            $this->panggil('POST', self::TIPE, $this->bodyTipe([$kolom => 'mahal']))->assertStatus(422)->assertJsonValidationErrors($kolom);
+            $this->panggil('POST', self::TIPE, $this->bodyTipe([$kolom => 0]))->assertStatus(422)->assertJsonValidationErrors($kolom);
         }
 
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['bahan_bakar' => 'air']))->assertStatus(422)->assertJsonValidationErrors('bahan_bakar');
@@ -169,7 +171,7 @@ class AdminTipeUnitTest extends TestCase
 
     public function test_tarif_tidak_wajar_ditolak_saat_ubah_dan_batas_bisa_diatur_lewat_config(): void
     {
-        $id = $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_per_hari' => 10000000]))->assertCreated()->json('data.id');
+        $id = $this->panggil('POST', self::TIPE, $this->bodyTipe(['harga_sopir_manual' => 10000000, 'harga_sopir_matic' => 10000000]))->assertCreated()->json('data.id');
 
         $this->form(self::TIPE."/{$id}", $this->bodyTipe(['harga_lepas_kunci_manual' => 100000000000]))
             ->assertStatus(422)->assertJsonValidationErrors('harga_lepas_kunci_manual');
@@ -177,7 +179,7 @@ class AdminTipeUnitTest extends TestCase
 
         config(['rental.maks_tarif_per_hari' => 500000]);
         $this->form(self::TIPE."/{$id}", $this->bodyTipe())->assertStatus(422)
-            ->assertJsonPath('errors.harga_sopir_per_hari.0', 'Tarif maksimal Rp 500.000 per hari');
+            ->assertJsonPath('errors.harga_sopir_matic.0', 'Tarif maksimal Rp 500.000 per hari');
     }
 
     public function test_ubah_tipe_lewat_post_multipart_tanpa_foto_foto_lama_tetap(): void
@@ -197,7 +199,13 @@ class AdminTipeUnitTest extends TestCase
         $this->assertSame($lama, TipeFoto::where('id_tipe', $id)->orderBy('urutan')->pluck('path_foto')->all());
 
         // Tarif yang dikosongkan berarti jenis sewa itu tidak ditawarkan lagi
-        $this->form(self::TIPE."/{$id}", $this->bodyTipe(['harga_sopir_per_hari' => '']))->assertOk()->assertJsonPath('data.harga_sopir_per_hari', null);
+        $this->form(self::TIPE."/{$id}", $this->bodyTipe(['harga_sopir_matic' => '']))->assertOk()
+            ->assertJsonPath('data.harga_sopir_manual', 650000)->assertJsonPath('data.harga_sopir_matic', null);
+
+        // Form lama (satu tarif sopir) ditolak, bukan mengosongkan tarif sopir
+        $formLama = array_diff_key($this->bodyTipe(['harga_sopir_per_hari' => 650000]), ['harga_sopir_manual' => 1, 'harga_sopir_matic' => 1]);
+        $this->form(self::TIPE."/{$id}", $formLama)->assertStatus(422)->assertJsonValidationErrors(['harga_sopir_manual', 'harga_sopir_matic']);
+        $this->assertSame(650000, TipeKendaraan::find($id)->harga_sopir_manual);
         $this->form(self::TIPE.'/9999', $this->bodyTipe())->assertNotFound();
 
         // PUT sudah dihapus: baik JSON maupun spoofing _method tidak lagi mengubah tipe
@@ -340,8 +348,8 @@ class AdminTipeUnitTest extends TestCase
 
     public function test_tipe_bernama_dan_bermerk_sama_dengan_tahun_berbeda_boleh_dibuat(): void
     {
-        $a = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Avanza', 'merk' => 'Toyota', 'tahun' => 2019, 'harga_sopir_per_hari' => 600000]))->assertCreated()->assertJsonPath('data.tahun', 2019)->json('data.id');
-        $b = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Avanza', 'merk' => 'Toyota', 'tahun' => 2024, 'harga_sopir_per_hari' => 750000]))->assertCreated()->assertJsonPath('data.tahun', 2024)->json('data.id');
+        $a = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Avanza', 'merk' => 'Toyota', 'tahun' => 2019, 'harga_sopir_manual' => 600000]))->assertCreated()->assertJsonPath('data.tahun', 2019)->json('data.id');
+        $b = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Avanza', 'merk' => 'Toyota', 'tahun' => 2024, 'harga_sopir_manual' => 750000]))->assertCreated()->assertJsonPath('data.tahun', 2024)->json('data.id');
         $this->assertNotSame($a, $b);
 
         // Ubah tahun menjadi tahun tipe lain dengan nama dan merk sama: ditolak

@@ -111,6 +111,22 @@ Perintah ini menjalankan `migrate:fresh --seed` dan menghapus semua berkas ungga
 
 Perintah ini menolak jalan di production, dan hanya mau jalan di database yang namanya sama dengan `DEMO_RESET_DATABASE` (bawaan `rental_mobil`).
 
+## Mengisi katalog demo
+
+```bash
+php artisan migrate
+php artisan storage:link   # sekali saja, supaya foto bisa dibuka
+php artisan db:seed --class=KatalogDemoSeeder
+```
+
+Menambah 17 tipe mobil dengan 4 unit per tipe, lengkap dengan tarif, thumbnail, dan foto galeri. Datanya mengikuti prototipe [HTML-RentalMobil](https://github.com/D4MAX/HTML-RentalMobil); berkas fotonya ada di `database/seeders/foto-demo` (sekitar 11 MB).
+
+- Tarif mengikuti prototipe, kecuali tarif sopir matic pada tipe yang punya manual dan matic: tarif sopir manual + Rp 100.000 (prototipe hanya punya satu tarif sopir).
+- Tipe yang sudah ada (merk, nama, dan tahun sama, termasuk yang di tempat sampah) dilewati: data, tarif, foto, dan unitnya tidak disentuh. Aman dijalankan berulang.
+- Di luar `APP_ENV=local` ditolak, kecuali `RENTAL_IZINKAN_SEED_DEMO=true` (bawaan `false`). Di production tambahkan `--force`, dan jalankan `php artisan config:cache` lagi bila config di-cache. Kembalikan ke `false` setelah selesai.
+- Tidak ikut jalan pada `php artisan migrate --seed` maupun `demo:reset`; keduanya memakai `DemoSeeder` yang isinya sedikit.
+- Pemilik, nomor rangka, nomor mesin, plat, dan kilometer unit hanya contoh.
+
 ## Menghapus satu akun pelanggan (pengujian)
 
 ```bash

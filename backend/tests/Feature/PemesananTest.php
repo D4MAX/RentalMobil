@@ -48,7 +48,7 @@ class PemesananTest extends TestCase
             $nama = "Brio {$n}";
         }
         $t = TipeKendaraan::create(['nama' => $nama, 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
+            'harga_sopir_manual' => 650000, 'harga_sopir_matic' => 700000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000]);
         for ($i = 0; $i < $unit; $i++) {
             Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => "N {$t->id_tipe}{$i} AB",
                 'warna' => 'Putih', 'transmisi' => 'matic', 'status' => 'tersedia']); // = transmisi bawaan kunci()
@@ -70,7 +70,7 @@ class PemesananTest extends TestCase
     private function sopir(TipeKendaraan $t, array $ubah = []): array
     {
         return $ubah + [
-            'id_tipe' => $t->id_tipe, 'jenis_sewa' => 'dengan_sopir',
+            'id_tipe' => $t->id_tipe, 'jenis_sewa' => 'dengan_sopir', 'transmisi' => 'matic',
             'tgl_mulai' => now()->addDays(5)->toDateString(), 'durasi' => 2, 'jam_serah' => '05:30',
             'lokasi_jemput' => 'Stasiun Malang', 'tujuan' => 'Malang, Batu', 'setuju_syarat' => true,
         ];
@@ -115,12 +115,12 @@ class PemesananTest extends TestCase
         [, $tokenLuar] = $this->buatPelanggan('jauh@mail.test', 'Kota Surabaya');
         $t = $this->tipe();
 
-        $r = $this->pesan($this->sopir($t), $tokenLuar)->assertCreated()->assertJsonPath('data.total_biaya', 650000 * 2);
+        $r = $this->pesan($this->sopir($t), $tokenLuar)->assertCreated()->assertJsonPath('data.total_biaya', 700000 * 2);
 
         $p = Pemesanan::findOrFail($r->json('data.id'));
         $this->assertSame('luar_malang_raya', $p->domisili);
         $this->assertNull($p->metode_ambil);
-        $this->assertNull($p->transmisi);
+        $this->assertSame('matic', $p->transmisi);
     }
 
     public function test_validasi_dan_hak_akses(): void
@@ -142,6 +142,8 @@ class PemesananTest extends TestCase
         $this->pesan($this->kunci($t, ['transmisi' => null]))->assertStatus(422)->assertJsonValidationErrors('transmisi');
         $this->pesan($this->kunci($t, ['setuju_syarat_jaminan' => false]))->assertStatus(422)->assertJsonValidationErrors('setuju_syarat_jaminan');
         $this->pesan($this->kunci($t, ['metode_ambil' => 'diantar', 'lokasi_jemput' => null]))->assertStatus(422)->assertJsonValidationErrors('lokasi_jemput');
+        $this->pesan($this->sopir($t, ['transmisi' => null]))->assertStatus(422)->assertJsonPath('errors.transmisi.0', 'Transmisi wajib dipilih');
+        $this->pesan($this->sopir($t, ['transmisi' => 'cvt']))->assertStatus(422)->assertJsonPath('errors.transmisi.0', 'Transmisi harus manual atau matic');
         $this->pesan($this->sopir($t, ['tujuan' => null]))->assertStatus(422)->assertJsonValidationErrors('tujuan');
         // Sopir boleh jam bebas (05:30 sudah dipakai di helper) dan tidak butuh jaminan
         $this->pesan($this->sopir($t))->assertCreated();
@@ -183,6 +185,10 @@ class PemesananTest extends TestCase
         $t->update(['harga_lepas_kunci_matic' => null]);
 
         $this->pesan($this->kunci($t, ['transmisi' => 'matic']))->assertStatus(422)->assertJsonValidationErrors('transmisi');
+
+        // Dengan sopir: hanya transmisi yang tarif sopirnya kosong yang ditolak, tarif lepas kunci tidak berpengaruh
+        $t->update(['harga_lepas_kunci_matic' => 350000, 'harga_sopir_matic' => null]);
+        $this->pesan($this->sopir($t))->assertStatus(422)->assertJsonPath('errors.transmisi.0', 'Tipe ini tidak melayani pilihan tersebut');
         $this->assertSame(0, Pemesanan::count());
     }
 
@@ -255,7 +261,7 @@ class PemesananTest extends TestCase
     {
         // Tarif lama yang lolos sebelum ada validasi tarif (langsung di database)
         $t = $this->tipe();
-        $t->update(['harga_sopir_per_hari' => 10000000000]);
+        $t->update(['harga_sopir_matic' => 10000000000]);
 
         $this->pesan($this->sopir($t))->assertStatus(422)->assertJsonPath('code', 'TOTAL_MELEBIHI_BATAS')
             ->assertJsonPath('message', 'Total biaya Rp 20.000.000.000 melebihi batas Rp 300.000.000, hubungi admin');

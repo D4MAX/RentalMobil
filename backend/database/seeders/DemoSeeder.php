@@ -22,7 +22,8 @@ class DemoSeeder extends Seeder
         foreach ($tipe as [$nama, $merk, $tahun, $kursi, $bbm, $sopir, $manual, $matic, $unit]) {
             $t = TipeKendaraan::withTrashed()->firstOrCreate(['nama' => $nama, 'merk' => $merk, 'tahun' => $tahun], [
                 'kursi' => $kursi, 'bahan_bakar' => $bbm,
-                'harga_sopir_per_hari' => $sopir,
+                'harga_sopir_manual' => $sopir,
+                'harga_sopir_matic' => $sopir + 50000,
                 'harga_lepas_kunci_manual' => $manual,
                 'harga_lepas_kunci_matic' => $matic,
             ]);

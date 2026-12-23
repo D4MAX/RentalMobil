@@ -56,7 +56,7 @@ class SampahTipeUnitTest extends TestCase
     private function bodyTipe(array $ubah = []): array
     {
         return $ubah + ['nama' => 'Brio', 'merk' => 'Honda', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 650000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000];
+            'harga_sopir_manual' => 650000, 'harga_sopir_matic' => 700000, 'harga_lepas_kunci_manual' => 300000, 'harga_lepas_kunci_matic' => 350000];
     }
 
     private function bodyUnit(int $idTipe, array $ubah = [], array $detail = []): array

@@ -103,13 +103,18 @@ class TipeAdminController extends Controller
             'tahun' => ['required', 'integer', 'between:1990,'.(now()->year + 1)],
             'kursi' => ['required', 'integer', 'min:1', 'max:60'],
             'bahan_bakar' => ['required', 'in:bensin,diesel'],
-            'harga_sopir_per_hari' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
+            // present: form lama yang belum mengirim kedua kolom ditolak, bukan diam-diam mengosongkan tarif sopir
+            'harga_sopir_manual' => ['present', 'nullable', 'integer', 'min:1', 'max:'.$maksTarif],
+            'harga_sopir_matic' => ['present', 'nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'harga_lepas_kunci_manual' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'harga_lepas_kunci_matic' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'foto' => ['nullable', 'array', 'max:'.$maksFoto],
             'foto.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'], // nullable: kolom foto kosong dari form dianggap tidak dikirim
         ], [
-            'harga_sopir_per_hari.max' => $pesanTarif,
+            'harga_sopir_manual.present' => 'Tarif sopir manual wajib dikirim (kosongkan bila tidak ditawarkan)',
+            'harga_sopir_matic.present' => 'Tarif sopir matic wajib dikirim (kosongkan bila tidak ditawarkan)',
+            'harga_sopir_manual.max' => $pesanTarif,
+            'harga_sopir_matic.max' => $pesanTarif,
             'harga_lepas_kunci_manual.max' => $pesanTarif,
             'harga_lepas_kunci_matic.max' => $pesanTarif,
             'foto.max' => "Foto maksimal {$maksFoto} berkas.",
@@ -117,12 +122,12 @@ class TipeAdminController extends Controller
             'foto.*.mimes' => 'Foto harus berformat jpg atau png',
         ]);
 
-        // Minimal satu tarif terisi (tarif yang kosong berarti jenis sewa itu tidak ditawarkan)
-        if (empty($d['harga_sopir_per_hari']) && empty($d['harga_lepas_kunci_manual']) && empty($d['harga_lepas_kunci_matic'])) {
-            throw ValidationException::withMessages(['harga_sopir_per_hari' => ['Isi minimal satu tarif']]);
+        // Minimal satu tarif terisi (tarif yang kosong berarti jenis sewa dan transmisi itu tidak ditawarkan)
+        if (empty($d['harga_sopir_manual']) && empty($d['harga_sopir_matic']) && empty($d['harga_lepas_kunci_manual']) && empty($d['harga_lepas_kunci_matic'])) {
+            throw ValidationException::withMessages(['harga_sopir_manual' => ['Isi minimal satu tarif']]);
         }
 
-        // Tarif yang tidak dikirim saat ubah dianggap dikosongkan: ubah mengganti seluruh data
-        return $d + ['harga_sopir_per_hari' => null, 'harga_lepas_kunci_manual' => null, 'harga_lepas_kunci_matic' => null];
+        // Tarif lepas kunci yang tidak dikirim saat ubah dianggap dikosongkan: ubah mengganti seluruh data
+        return $d + ['harga_lepas_kunci_manual' => null, 'harga_lepas_kunci_matic' => null];
     }
 }

@@ -36,7 +36,7 @@ class PemesananRequest extends ApiRequest
             ],
             'tujuan' => ['required_if:jenis_sewa,dengan_sopir', 'nullable', 'string', 'max:1000'],
             'catatan' => ['nullable', 'string', 'max:1000'],
-            'transmisi' => ['required_if:jenis_sewa,lepas_kunci', 'nullable', 'in:manual,matic'],
+            'transmisi' => ['required', 'in:manual,matic'],
             'setuju_syarat' => ['accepted'],
             'setuju_syarat_jaminan' => ['accepted_if:jenis_sewa,lepas_kunci'],
         ];
@@ -48,6 +48,8 @@ class PemesananRequest extends ApiRequest
             'jam_serah.after_or_equal' => 'Jam serah lepas kunci antara '.config('rental.jam_serah_mulai').' dan '.config('rental.jam_serah_akhir'),
             'jam_serah.before_or_equal' => 'Jam serah lepas kunci antara '.config('rental.jam_serah_mulai').' dan '.config('rental.jam_serah_akhir'),
             'tgl_mulai.after_or_equal' => 'Tanggal mulai paling cepat hari ini',
+            'transmisi.required' => 'Transmisi wajib dipilih',
+            'transmisi.in' => 'Transmisi harus manual atau matic',
             'setuju_syarat.accepted' => 'Syarat dan ketentuan harus disetujui',
             'setuju_syarat_jaminan.accepted_if' => 'Syarat jaminan harus disetujui untuk lepas kunci',
         ];

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** Indeks unik tipe_kendaraan dan kolom km_awal di kendaraan. */
+/** Indeks unik tipe_kendaraan, tarif sopir per transmisi, dan kolom km_awal di kendaraan. */
 class MigrasiTipeDanKmAwalTest extends TestCase
 {
     use RefreshDatabase;
@@ -66,5 +66,28 @@ class MigrasiTipeDanKmAwalTest extends TestCase
         // Mengubah km_terakhir sesudahnya tidak menggeser km_awal
         $a->update(['km_terakhir' => 9000]);
         $this->assertSame(1200, (int) $a->refresh()->km_awal);
+    }
+
+    public function test_tarif_sopir_lama_disalin_ke_kedua_transmisi_termasuk_tipe_di_tempat_sampah(): void
+    {
+        $berkas = '2026_12_23_000001_add_harga_sopir_per_transmisi_to_tipe_kendaraan';
+        $this->migrasi($berkas)->down();
+        $this->assertFalse(Schema::hasColumn('tipe_kendaraan', 'harga_sopir_manual'));
+        foreach ([['Avanza', 650000, null], ['Brio', null, null], ['Sigra', 525000, now()]] as [$nama, $tarif, $dihapus]) {
+            DB::table('tipe_kendaraan')->insert(['nama' => $nama, 'merk' => 'Uji', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
+                'harga_sopir_per_hari' => $tarif, 'harga_lepas_kunci_manual' => 300000, 'deleted_at' => $dihapus]);
+        }
+        $baca = fn (string ...$kolom) => DB::table('tipe_kendaraan')->orderBy('nama')->get($kolom)->map(fn ($t) => array_values((array) $t))->all();
+
+        $this->migrasi($berkas)->up();
+        $this->assertSame([[650000, 650000, 650000, 300000], [null, null, null, 300000], [525000, 525000, 525000, 300000]],
+            $baca('harga_sopir_per_hari', 'harga_sopir_manual', 'harga_sopir_matic', 'harga_lepas_kunci_manual'));
+
+        // Mundur: kode lama mendapat tarif terbaru, bukan nilai cadangan yang sudah basi
+        DB::table('tipe_kendaraan')->where('nama', 'Avanza')->update(['harga_sopir_manual' => 660000, 'harga_sopir_matic' => 710000]);
+        DB::table('tipe_kendaraan')->where('nama', 'Brio')->update(['harga_sopir_matic' => 600000]);
+        $this->migrasi($berkas)->down();
+        $this->assertSame([[660000], [600000], [525000]], $baca('harga_sopir_per_hari'));
+        $this->migrasi($berkas)->up();
     }
 }

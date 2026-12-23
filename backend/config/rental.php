@@ -63,6 +63,10 @@ return [
     // set RENTAL_IZINKAN_HAPUS_PELANGGAN=true hanya selama pengujian, termasuk di server (APP_ENV=production).
     'izinkan_hapus_pelanggan' => filter_var(env('RENTAL_IZINKAN_HAPUS_PELANGGAN', false), FILTER_VALIDATE_BOOLEAN),
 
+    // php artisan db:seed --class=KatalogDemoSeeder: di APP_ENV=local langsung jalan, selain itu ditolak kecuali
+    // RENTAL_IZINKAN_SEED_DEMO=true. Hanya menambah tipe yang belum ada; kembalikan ke false setelah dipakai.
+    'izinkan_seed_demo' => filter_var(env('RENTAL_IZINKAN_SEED_DEMO', false), FILTER_VALIDATE_BOOLEAN),
+
     // Tempat sampah tipe dan unit: lama (hari) sebelum dibuang permanen oleh `php artisan sampah:bersihkan` (terjadwal harian)
     'hari_sampah' => (int) env('HARI_SAMPAH', 30),
 

@@ -96,7 +96,7 @@ class AdminSerahTerimaTest extends TestCase
 
         $this->assertSame([$unit[0]->id_kendaraan], $r->json('data.unit.*.id'));
         $r->assertJsonPath('data.jumlah', 1)->assertJsonPath('data.unit.0', [
-            'id' => $unit[0]->id_kendaraan, 'plat_nomor' => $unit[0]->plat_nomor, 'warna' => 'Putih', 'km_terakhir' => 0,
+            'id' => $unit[0]->id_kendaraan, 'plat_nomor' => $unit[0]->plat_nomor, 'warna' => 'Putih', 'transmisi' => 'manual', 'km_terakhir' => 0,
         ]);
         $this->assertNotContains($lain->kendaraan()->first()->id_kendaraan, $r->json('data.unit.*.id'));
     }
@@ -242,20 +242,37 @@ class AdminSerahTerimaTest extends TestCase
 
     // ---- serah terima dengan sopir ----
 
-    public function test_dengan_sopir_odometer_awal_wajib_dan_disimpan_sesuai_isian(): void
+    public function test_dengan_sopir_odometer_awal_otomatis_dari_unit_dan_kiriman_diabaikan(): void
     {
-        $p = $this->dikonfirmasi('Kota Malang', ['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
+        $p = $this->dikonfirmasi('Kota Malang', ['jenis_sewa' => 'dengan_sopir', 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
         $unit = $p->tipe->kendaraan()->first();
         $unit->update(['km_terakhir' => 45800]);
 
-        $r = $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan], [])->assertStatus(422);
-        $this->assertSame(['odometer_awal'], array_keys($r->json('errors')));
-        $this->assertSame('odometer awal wajib diisi', $r->json('errors.odometer_awal.0'));
-        $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan, 'odometer_awal' => -1], [])->assertStatus(422)->assertJsonValidationErrors('odometer_awal');
-        $this->assertSame('dikonfirmasi', $p->fresh()->status);
+        $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan, 'odometer_awal' => 1], [])->assertOk();
+        $this->assertSame(45800, SerahTerima::where('id_pemesanan', $p->id_pemesanan)->sole()->odometer_awal);
+    }
 
-        $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan, 'odometer_awal' => 45950], [])->assertOk();
-        $this->assertSame(45950, SerahTerima::where('id_pemesanan', $p->id_pemesanan)->sole()->odometer_awal);
+    public function test_unit_harus_bertransmisi_sama_dengan_pesanan_kecuali_pesanan_lama_tanpa_transmisi(): void
+    {
+        $sopir = ['jenis_sewa' => 'dengan_sopir', 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun'];
+        foreach ([[], $sopir] as $ubah) {
+            $p = $this->dikonfirmasi('Kota Malang', $ubah); // memesan manual
+            [$matic, $manual] = $p->tipe->kendaraan()->orderBy('id_kendaraan')->get()->all();
+            $matic->update(['transmisi' => 'matic']);
+
+            $this->panggil('GET', self::API."/{$p->id_pemesanan}/unit-tersedia")->assertOk()->assertJsonPath('data.jumlah', 1)
+                ->assertJsonPath('data.unit.0.id', $manual->id_kendaraan)->assertJsonPath('data.unit.0.transmisi', 'manual');
+            $this->serah($p->id_pemesanan, $this->bodyKunci($matic->id_kendaraan))->assertStatus(422)->assertJsonPath('errors.id_kendaraan.0',
+                "Unit {$matic->plat_nomor} bertransmisi matic, sedangkan pesanan ini memesan manual. Pilih unit manual.");
+            $this->assertSame('dikonfirmasi', $p->fresh()->status);
+            $this->serah($p->id_pemesanan, $this->bodyKunci($manual->id_kendaraan))->assertOk();
+        }
+
+        $lama = $this->dikonfirmasi('Kota Malang', ['transmisi' => null] + $sopir);
+        $unit = $lama->tipe->kendaraan()->first();
+        $unit->update(['transmisi' => 'matic']);
+        $this->panggil('GET', self::API."/{$lama->id_pemesanan}/unit-tersedia")->assertJsonPath('data.jumlah', 2);
+        $this->serah($lama->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan], [])->assertOk();
     }
 
     public function test_odometer_awal_lepas_kunci_tetap_otomatis_dari_unit(): void
@@ -268,12 +285,12 @@ class AdminSerahTerimaTest extends TestCase
         $this->assertSame(45800, SerahTerima::where('id_pemesanan', $p->id_pemesanan)->sole()->odometer_awal);
     }
 
-    public function test_dengan_sopir_tanpa_foto_jaminan_cukup_unit_dan_odometer(): void
+    public function test_dengan_sopir_tanpa_foto_jaminan_cukup_unit(): void
     {
         $p = $this->dikonfirmasi('Kota Malang', ['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
         $unit = $p->tipe->kendaraan()->first();
 
-        $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan, 'odometer_awal' => 0, 'catatan_kondisi' => 'Bersih'], [])->assertOk()
+        $this->serah($p->id_pemesanan, ['id_kendaraan' => $unit->id_kendaraan, 'catatan_kondisi' => 'Bersih'], [])->assertOk()
             ->assertJsonPath('data', ['status' => 'berjalan', 'plat_nomor' => $unit->plat_nomor, 'jaminan_status' => null]);
 
         $this->assertSame('berjalan', $p->fresh()->status);
@@ -286,7 +303,7 @@ class AdminSerahTerimaTest extends TestCase
         $p = $this->dikonfirmasi('Kota Malang', ['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
         $unit = $p->tipe->kendaraan()->first();
 
-        $this->serah($p->id_pemesanan, $this->bodyKunci($unit->id_kendaraan, ['odometer_awal' => 0]))->assertOk()->assertJsonPath('data.jaminan_status', null);
+        $this->serah($p->id_pemesanan, $this->bodyKunci($unit->id_kendaraan))->assertOk()->assertJsonPath('data.jaminan_status', null);
 
         $this->assertSame(0, Jaminan::count());
         $this->assertSame([], Storage::disk('local')->allFiles(), 'Foto jaminan untuk dengan sopir tidak disimpan');

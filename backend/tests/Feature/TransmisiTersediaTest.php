@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuatDataPemesanan;
 use Tests\TestCase;
 
-/** Transmisi tanpa unit aktif tidak ditawarkan di katalog dan tidak bisa dipesan lepas kunci (buatTipe: unit manual saja). */
+/** Transmisi tanpa unit aktif tidak ditawarkan di katalog dan tidak bisa dipesan, lepas kunci maupun dengan sopir (buatTipe: unit manual saja). */
 class TransmisiTersediaTest extends TestCase
 {
     use BuatDataPemesanan, RefreshDatabase;
@@ -53,15 +53,107 @@ class TransmisiTersediaTest extends TestCase
         $this->api($token, '', $this->kunci($t->id_tipe, 'manual'))->assertCreated();
     }
 
-    public function test_dengan_sopir_tidak_terpengaruh_transmisi(): void
+    private function sopir(int $idTipe, string $transmisi): array
     {
-        [, $token] = $this->buatPelanggan();
-        $t = $this->buatTipe();
-
-        $this->api($token, '', ['id_tipe' => $t->id_tipe, 'jenis_sewa' => 'dengan_sopir',
+        return ['id_tipe' => $idTipe, 'jenis_sewa' => 'dengan_sopir', 'transmisi' => $transmisi,
             'tgl_mulai' => now()->addDays(5)->toDateString(), 'durasi' => 2, 'jam_serah' => '05:30',
-            'lokasi_jemput' => 'Stasiun Malang', 'tujuan' => 'Malang, Batu', 'setuju_syarat' => true,
-        ])->assertCreated()->assertJsonPath('data.transmisi', null);
+            'lokasi_jemput' => 'Stasiun Malang', 'tujuan' => 'Malang, Batu', 'setuju_syarat' => true];
+    }
+
+    public function test_dengan_sopir_memakai_stok_transmisi_yang_sama_dengan_lepas_kunci(): void
+    {
+        $t = $this->buatTipe(1); // 1 manual
+        Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => 'N 9 MT', 'warna' => 'Hitam', 'transmisi' => 'matic', 'status' => 'tersedia']);
+        $t->update(['harga_lepas_kunci_manual' => null]); // tarif lepas kunci tidak memengaruhi saran untuk sopir
+        $q = '?tgl_mulai='.now()->addDays(5)->toDateString().'&durasi=2';
+        [, $a] = $this->buatPelanggan();
+        [, $b] = $this->buatPelanggan('b@mail.test');
+
+        $this->getJson('/api/v1/katalog/tipe'.$q)->assertJsonPath('data.0.sisa_per_transmisi', ['manual' => 1, 'matic' => 1])->assertJsonPath('data.0.sisa_unit', 2);
+        $this->api($a, '', $this->sopir($t->id_tipe, 'matic'))->assertCreated()->assertJsonPath('data.total_biaya', 1400000);
+        $this->assertSame('matic', Pemesanan::sole()->transmisi);
+
+        // Matic habis oleh pesanan sopir: hilang dari katalog dan ditolak untuk kedua jenis sewa
+        $this->getJson('/api/v1/katalog/tipe'.$q)->assertJsonPath('data.0.sisa_per_transmisi', ['manual' => 1, 'matic' => 0])
+            ->assertJsonPath('data.0.sisa_unit', 1)->assertJsonPath('data.0.tarif.lepas_kunci_matic', null);
+        $this->getJson("/api/v1/katalog/tipe/{$t->id_tipe}{$q}")->assertJsonPath('data.sisa_per_transmisi', ['manual' => 1, 'matic' => 0]);
+        $this->api($b, '', $this->kunci($t->id_tipe, 'matic'))->assertStatus(422)->assertJsonPath('code', 'TRANSMISI_TIDAK_TERSEDIA');
+        $this->api($b, '', $this->sopir($t->id_tipe, 'matic'))->assertStatus(422)->assertJsonPath('code', 'TRANSMISI_TIDAK_TERSEDIA')
+            ->assertJsonPath('message', 'Transmisi matic sudah tidak tersedia untuk tanggal ini, silakan pilih manual atau ubah tanggal.');
+        $this->api($b, '', $this->sopir($t->id_tipe, 'manual'))->assertCreated()->assertJsonPath('data.total_biaya', 1300000);
+
+        $this->getJson('/api/v1/katalog/tipe'.$q)->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/katalog/tipe/{$t->id_tipe}{$q}")->assertJsonPath('data.sisa_per_transmisi', ['manual' => 0, 'matic' => 0]);
+        $this->getJson("/api/v1/katalog/tipe/{$t->id_tipe}")->assertJsonPath('data.sisa_per_transmisi', null)->assertJsonPath('data.sisa_unit', null);
+    }
+
+    public function test_tarif_sopir_per_transmisi_di_katalog_dan_transmisi_tanpa_tarif_tidak_bisa_dipesan(): void
+    {
+        $t = $this->xpanderMaticDipesan(); // matic sudah dipesan pada hari ke-5 dan ke-6
+        [, $token] = $this->buatPelanggan();
+        $url = "/api/v1/katalog/tipe/{$t->id_tipe}";
+        $q = '?tgl_mulai='.now()->addDays(5)->toDateString().'&durasi=2';
+        $tarif = fn (string $alamat, string $kunci = 'data.tarif') => array_slice($this->getJson($alamat)->assertOk()->json($kunci), 0, 3);
+        $bentuk = fn (?int $terendah, ?int $manual, ?int $matic) => ['dengan_sopir' => $terendah, 'dengan_sopir_manual' => $manual, 'dengan_sopir_matic' => $matic];
+
+        $this->assertSame($bentuk(650000, 650000, 700000), $tarif($url)); // tanpa tanggal: unit aktif saja
+        $this->assertSame($bentuk(650000, 650000, null), $tarif($url.$q)); // matic habis
+        $this->assertSame($bentuk(650000, 650000, null), $tarif('/api/v1/katalog/tipe'.$q, 'data.0.tarif'));
+
+        // Tarif sopir manual kosong: tidak ditawarkan, tidak disarankan, tidak bisa dipesan; lepas kunci manual tetap
+        $t->update(['harga_sopir_manual' => null]);
+        $this->assertSame($bentuk(700000, null, 700000), $tarif($url));
+        $this->getJson($url.$q)->assertJsonPath('data.transmisi_tersedia', ['manual'])->assertJsonPath('data.tarif.lepas_kunci_manual', 300000);
+        $this->api($token, '', $this->sopir($t->id_tipe, 'manual'))->assertStatus(422)->assertJsonValidationErrors('transmisi');
+        $this->api($token, '', $this->sopir($t->id_tipe, 'matic'))->assertStatus(422)
+            ->assertJsonPath('message', 'Transmisi matic sudah tidak tersedia untuk tanggal ini, silakan ubah tanggal.');
+
+        $t->update(['harga_sopir_matic' => null]);
+        $this->assertSame($bentuk(null, null, null), $tarif($url));
+    }
+
+    public function test_pesanan_lama_tanpa_transmisi_mengurangi_jumlah_dan_mengikuti_unit_yang_sudah_diserahkan(): void
+    {
+        $t = $this->buatTipe(1);
+        $matic = Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => 'N 9 MT', 'warna' => 'Hitam', 'transmisi' => 'matic', 'status' => 'tersedia']);
+        [$budi, $token] = $this->buatPelanggan();
+        $lama = $this->buatPesanan($budi, $t, ['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null]);
+        $url = "/api/v1/katalog/tipe/{$t->id_tipe}?tgl_mulai=".now()->addDays(5)->toDateString().'&durasi=2';
+
+        // Belum memegang unit: salah satu masih bisa dipesan, transmisi mana saja
+        $this->getJson($url)->assertJsonPath('data.sisa_unit', 1)->assertJsonPath('data.sisa_per_transmisi', ['manual' => 1, 'matic' => 1]);
+        $this->api($token, "/{$lama->id_pemesanan}/pembayaran")->assertOk(); // tetap bisa dibayar
+
+        $lama->update(['status' => 'berjalan', 'id_kendaraan' => $matic->id_kendaraan]);
+        $this->getJson($url)->assertJsonPath('data.sisa_unit', 1)->assertJsonPath('data.sisa_per_transmisi', ['manual' => 1, 'matic' => 0]);
+    }
+
+    public function test_tipe_dianggap_habis_bila_tidak_ada_satu_transmisi_yang_kosong_selama_seluruh_rentang(): void
+    {
+        $t = $this->xpanderMaticDipesan(); // matic: hari ke-5 dan ke-6
+        [$c, $token] = $this->buatPelanggan('c@mail.test');
+        $this->buatPesanan($c, $t, ['status' => 'dikonfirmasi', 'tgl_mulai' => now()->addDays(7)->toDateString()]); // manual: ke-7 dan ke-8
+        $mulai = now()->addDays(6)->toDateString(); // tiap hari ada satu unit kosong, tetapi transmisinya berganti
+
+        $this->getJson("/api/v1/katalog/tipe?tgl_mulai={$mulai}&durasi=2")->assertJsonCount(0, 'data');
+        $this->api($token, '', ['tgl_mulai' => $mulai] + $this->kunci($t->id_tipe, 'manual'))->assertStatus(409)->assertJsonPath('code', 'UNIT_TIDAK_TERSEDIA');
+    }
+
+    public function test_menonaktifkan_unit_terakhir_transmisi_yang_dipesan_memberi_peringatan(): void
+    {
+        $t = $this->xpanderMaticDipesan();
+        Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => 'N 8 MT', 'warna' => 'Hitam', 'transmisi' => 'manual', 'status' => 'tersedia']);
+        [, $admin] = $this->buatAdmin();
+        $ubah = function (string $transmisi) use ($t, $admin) {
+            $this->app['auth']->forgetGuards();
+            $id = Kendaraan::where('id_tipe', $t->id_tipe)->where('transmisi', $transmisi)->value('id_kendaraan');
+
+            return $this->withToken($admin)->patchJson("/api/v1/admin/unit/{$id}/status", ['status' => 'tidak_tersedia']);
+        };
+
+        $ubah('matic')->assertStatus(409)->assertJsonPath('code', 'PESANAN_TERDAMPAK')
+            ->assertJsonPath('pesanan_terdampak.0.id', Pemesanan::sole()->id_pemesanan);
+        $ubah('manual')->assertOk(); // pesanan matic tidak terganggu
     }
 
     public function test_bayar_ulang_ditolak_bila_unit_transmisi_itu_dinonaktifkan(): void

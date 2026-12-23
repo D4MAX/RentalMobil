@@ -36,7 +36,8 @@ class KendaraanAdminService
 
         return [
             'id' => $t->id_tipe, 'nama' => $t->nama, 'merk' => $t->merk, 'tahun' => $t->tahun, 'kursi' => $t->kursi, 'bahan_bakar' => $t->bahan_bakar,
-            'harga_sopir_per_hari' => $t->harga_sopir_per_hari,
+            'harga_sopir_manual' => $t->harga_sopir_manual,
+            'harga_sopir_matic' => $t->harga_sopir_matic,
             'harga_lepas_kunci_manual' => $t->harga_lepas_kunci_manual,
             'harga_lepas_kunci_matic' => $t->harga_lepas_kunci_matic,
             // Thumbnail khusus saja (tanpa cadangan galeri): null = belum diunggah
@@ -234,7 +235,7 @@ class KendaraanAdminService
     private function kolomTipe(array $d): array
     {
         return array_intersect_key($d, array_flip([
-            'nama', 'merk', 'tahun', 'kursi', 'bahan_bakar', 'harga_sopir_per_hari', 'harga_lepas_kunci_manual', 'harga_lepas_kunci_matic',
+            'nama', 'merk', 'tahun', 'kursi', 'bahan_bakar', 'harga_sopir_manual', 'harga_sopir_matic', 'harga_lepas_kunci_manual', 'harga_lepas_kunci_matic',
         ]));
     }
 
@@ -390,15 +391,16 @@ class KendaraanAdminService
         });
     }
 
-    /** Kapasitas tipe turun satu (unit ini keluar): pesanan yang kehilangan unit memberi 409 kecuali sudah dikonfirmasi. */
+    /** Kapasitas tipe dan transmisi turun satu (unit ini keluar): pesanan yang kehilangan unit memberi 409 kecuali sudah dikonfirmasi. */
     public function periksaTerdampak(Kendaraan $unit, bool $konfirmasi): void
     {
         if ($konfirmasi) {
             return;
         }
 
-        $kapasitasBaru = Kendaraan::where('id_tipe', $unit->id_tipe)->where('status', 'tersedia')->count() - 1;
-        $terdampak = $this->ketersediaan->pesananTerdampak($unit->id_tipe, $kapasitasBaru);
+        $tersedia = Kendaraan::where('id_tipe', $unit->id_tipe)->where('status', 'tersedia')->pluck('transmisi');
+        $terdampak = $this->ketersediaan->pesananTerdampak($unit->id_tipe, $tersedia->count() - 1,
+            $unit->transmisi, $tersedia->filter(fn ($t) => $t === $unit->transmisi)->count() - 1);
 
         if ($terdampak->isNotEmpty()) {
             throw new ApiException(

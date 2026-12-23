@@ -186,6 +186,10 @@ class P0Test extends TestCase
     {
         $this->register([])->assertStatus(422)->assertJsonValidationErrors(['nama', 'email', 'no_hp', 'provinsi', 'kota', 'password']);
         $this->register($this->dataDaftar(['password_confirmation' => 'beda12345']))->assertStatus(422)->assertJsonValidationErrors('password');
+        foreach (['+6281234567890', '0812-3456-7890', '0812 3456 789', '08123456789a'] as $i => $hp) {
+            $this->register($this->dataDaftar(['no_hp' => $hp, 'email' => "hp{$i}@mail.test"]))->assertStatus(422)->assertJsonPath('errors.no_hp', ['Nomor WhatsApp hanya boleh berisi angka']);
+        }
+        $this->register($this->dataDaftar(['no_hp' => '0812345678901234', 'email' => 'hp@mail.test']))->assertStatus(422)->assertJsonValidationErrors('no_hp'); // batas panjang tetap
         $this->register($this->dataDaftar(['no_hp' => '123']))->assertStatus(422)->assertJsonValidationErrors('no_hp');
         Mail::fake();
         $this->register($this->dataDaftar())->assertCreated()->assertJsonPath('data.email', 'budi@mail.test');
@@ -338,7 +342,7 @@ class P0Test extends TestCase
     private function buatTipe(string $nama, int $unit): TipeKendaraan
     {
         $t = TipeKendaraan::create(['nama' => $nama, 'merk' => 'M', 'tahun' => 2022, 'kursi' => 5, 'bahan_bakar' => 'bensin',
-            'harga_sopir_per_hari' => 600000]);
+            'harga_sopir_manual' => 600000]);
         for ($i = 0; $i < $unit; $i++) {
             Kendaraan::create(['id_tipe' => $t->id_tipe, 'plat_nomor' => "N {$t->id_tipe}{$i} AB",
                 'warna' => 'Putih', 'transmisi' => 'manual', 'status' => 'tersedia']);

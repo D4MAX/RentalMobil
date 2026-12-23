@@ -48,10 +48,6 @@ class SerahTerimaRequest extends ApiRequest
             'no_identitas' => [$lepasKunci ? 'required' : 'nullable', 'string', 'max:30'],
         ];
 
-        if ($pesanan?->jenis_sewa === 'dengan_sopir') {
-            $aturan['odometer_awal'] = ['required', 'integer', 'min:0']; // lepas kunci: otomatis dari km_terakhir unit
-        }
-
         if ($lepasKunci) {
             $foto = ['required', 'file', 'mimes:jpg,jpeg,png', 'max:2048'];
             $aturan += [
