@@ -65,6 +65,10 @@ Untuk mengirim email sungguhan, pakai `MAIL_MAILER=smtp` dan isi `MAIL_HOST`, `M
 
 Periksa pengaturannya dengan mengirim satu email uji: `php artisan email:uji alamat@anda.com`.
 
+## Sewa dengan sopir
+
+Tujuan perjalanan berupa teks bebas tanpa pembatasan wilayah. Biaya luar kota tidak dihitung saat memesan: admin menentukannya saat pengembalian lewat biaya tambahan jenis `lainnya`, dengan catatan wajib.
+
 ## Pembayaran
 
 `PEMBAYARAN_GATEWAY` punya dua nilai:
@@ -156,6 +160,7 @@ Lewat batas dijawab 429 `TERLALU_BANYAK_PERCOBAAN` dengan header `Retry-After`.
 - Isi `ADMIN_PASSWORD` dengan kata sandi sendiri sebelum `php artisan migrate --seed`. Seeder menolak kata sandi bawaan di production.
 - Isi `TRUSTED_PROXIES` dengan IP proxy bila server di belakang nginx atau Cloudflare. Kalau kosong, semua pengguna terbaca satu IP dan berbagi jatah batas laju.
 - Isi `CORS_ALLOWED_ORIGINS` dengan alamat frontend, dipisah koma, tanpa garis miring di akhir. Kalau kosong, nilainya `FRONTEND_URL`.
+- Foto galeri per tipe maksimal `RENTAL_MAKS_FOTO_TIPE` (bawaan 5, masing-masing 2 MB); thumbnail tidak dihitung.
 - Di `php.ini`, set `post_max_size` sekitar 64M dan `upload_max_filesize` sekitar 8M.
 
 ## Yang belum dikerjakan

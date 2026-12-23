@@ -35,6 +35,8 @@ return [
     // Batas tiap nominal yang diinput admin: biaya kerusakan per bagian, biaya tambahan per jenis, kekurangan BBM, biaya bengkel
     // (RENTAL_MAKS_NOMINAL_ADMIN). Total tagihan tambahan pengembalian tetap dibatasi maks_total_biaya.
     'maks_nominal_admin' => (int) env('RENTAL_MAKS_NOMINAL_ADMIN', 100000000),
+    // Maksimal foto galeri per tipe (RENTAL_MAKS_FOTO_TIPE); thumbnail terpisah dan tidak dihitung
+    'maks_foto_tipe' => max(1, (int) env('RENTAL_MAKS_FOTO_TIPE', 5)),
     // Perpanjang sewa: maksimal hari tambahan per permintaan (RENTAL_MAKS_PERPANJANG_HARI)
     'maks_perpanjang_hari' => max(1, (int) env('RENTAL_MAKS_PERPANJANG_HARI', 7)),
 

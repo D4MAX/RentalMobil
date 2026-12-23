@@ -135,6 +135,24 @@ class MasaBerlakuTokenTest extends TestCase
         $this->assertCount(1, $perpanjangan, 'hanya permintaan pertama yang memperpanjang');
     }
 
+    public function test_cek_sesi_memberi_sisa_detik_tanpa_memperpanjang(): void
+    {
+        [$akun, $token] = $this->masuk('user');
+        $this->atur($akun, now()->addMinutes(5)); // di bawah separuh: permintaan biasa akan memperpanjang
+        $sebelum = $this->kedaluwarsa($akun);
+
+        $sisa = $this->panggil('GET', '/auth/sesi', $token)->assertOk()->json('data.sisa_detik');
+
+        $this->assertEqualsWithDelta(300, $sisa, 5);
+        $this->assertTrue($this->kedaluwarsa($akun)->equalTo($sebelum));
+
+        $this->atur($akun, null);
+        $this->panggil('GET', '/auth/sesi', $token)->assertOk()->assertJsonPath('data.sisa_detik', null);
+
+        $this->atur($akun, now()->subMinute());
+        $this->panggil('GET', '/auth/sesi', $token)->assertUnauthorized()->assertJsonPath('code', 'BELUM_LOGIN');
+    }
+
     public function test_permintaan_gagal_tidak_memperpanjang(): void
     {
         [$user, $tokenUser] = $this->masuk('user');

@@ -1,6 +1,6 @@
 # Endpoint Prioritas Backend: Sistem Rental Mobil
 
-**Sumber:** Spek API 1.4 dan flowchart V22 · **Teknologi:** Laravel REST API + Sanctum · **Jumlah:** 56 operasi API, 2 tugas terjadwal
+**Sumber:** Spek API 1.4 dan flowchart V22 · **Teknologi:** Laravel REST API + Sanctum · **Jumlah:** 68 operasi API, 5 tugas terjadwal
 
 Dokumen ini mengurutkan endpoint dari yang harus dibuat paling dulu. Detail field, aturan validasi, dan kode galat ada di `Spek_API_Rental_Mobil.md`. Keputusan teknis backend (versi Laravel dan MySQL, nama tabel, pembuat PDF, antrean email, dokumentasi API, tempat deploy) masih menunggu persetujuan, sehingga nama berkas dan kelas di bawah bersifat usulan.
 
@@ -29,7 +29,7 @@ Selesai bila: user bisa mendaftar, memverifikasi email, login, melihat katalog m
 | 1   | POST   | `/auth/register`               | G       | akun, pelanggan, token_akun                     | Akun belum terverifikasi, kirim tautan 10 menit, tanpa token login                                   |
 | 2   | POST   | `/auth/verifikasi-email`       | G       | akun, token_akun                                | Token sekali pakai, disimpan sebagai hash                                                          |
 | 3   | POST   | `/auth/kirim-ulang-verifikasi` | G       | token_akun                                      | Maksimal 3 per jam                                                                                 |
-| 4   | POST   | `/auth/login`                  | G       | akun                                            | Satu endpoint untuk semua peran; token user 3 hari, admin 8 jam; 429 setelah 5 percobaan per menit |
+| 4   | POST   | `/auth/login`                  | G       | akun                                            | Satu endpoint untuk semua peran; token user dan admin 120 menit (config `rental.token_user_menit` dan `rental.token_admin_menit`), diperpanjang selama aktif; 429 setelah 5 percobaan per menit |
 | 5   | POST   | `/auth/logout`                 | U, A    | akun                                            | Mencabut token saat ini                                                                            |
 | 6   | GET    | `/me`                          | U, A    | akun, pelanggan                                 | Data akun yang sedang login                                                                        |
 | 7   | GET    | `/katalog/tipe`                | G, U, A | tipe_kendaraan, tipe_foto, kendaraan, pemesanan | Filter tanggal, durasi, kursi, transmisi; menghitung sisa unit                                     |
@@ -61,8 +61,8 @@ Selesai bila: satu pesanan bisa dibuat, dibayar lewat Midtrans sandbox, diserahk
 | 22  | POST   | `/admin/pemesanan/{id}/pengembalian`         | A     | pengembalian, pengembalian_kondisi, pengembalian_foto, biaya_tambahan, jaminan, kendaraan | **Tx.** Denda, biaya tambahan (termasuk Biaya antar), jaminan, servis dari pengembalian                               |
 | 23  | GET    | `/admin/tipe`                                | A     | tipe_kendaraan                                                                            | Daftar dengan jumlah unit                                                                                             |
 | 24  | GET    | `/admin/tipe/{id}`                           | A     | tipe_kendaraan, tipe_foto                                                                 | Detail                                                                                                                |
-| 25  | POST   | `/admin/tipe`                                | A     | tipe_kendaraan, tipe_foto                                                                 | Multipart, maksimal 3 foto                                                                                            |
-| 26  | PUT    | `/admin/tipe/{id}`                           | A     | tipe_kendaraan, tipe_foto                                                                 | Tarif baru hanya untuk pesanan baru                                                                                   |
+| 25  | POST   | `/admin/tipe`                                | A     | tipe_kendaraan, tipe_foto                                                                 | Multipart, maksimal 5 foto                                                                                            |
+| 26  | POST   | `/admin/tipe/{id}`                           | A     | tipe_kendaraan, tipe_foto                                                                 | Multipart; tarif baru hanya untuk pesanan baru                                                                                   |
 | 27  | DELETE | `/admin/tipe/{id}`                           | A     | tipe_kendaraan                                                                            | 409 bila masih punya unit atau pesanan                                                                                |
 | 28  | GET    | `/admin/unit`                                | A     | kendaraan, detail_kendaraan                                                               | Filter tipe dan status                                                                                                |
 | 29  | GET    | `/admin/unit/{id}`                           | A     | kendaraan, detail_kendaraan                                                               | Termasuk detail kendaraan                                                                                             |
@@ -71,7 +71,7 @@ Selesai bila: satu pesanan bisa dibuat, dibayar lewat Midtrans sandbox, diserahk
 | 32  | DELETE | `/admin/unit/{id}`                           | A     | kendaraan                                                                                 | 409 bila punya pemesanan                                                                                              |
 | 33  | PATCH  | `/admin/unit/{id}/status`                    | A     | kendaraan, pemesanan                                                                      | Peringatan pesanan terdampak, tetap boleh dilanjutkan (tanggung jawab admin)                                          |
 
-**Tugas terjadwal P1 (tiap menit):** pesanan menunggu pembayaran yang lewat 1 jam menjadi Dibatalkan, pembayaran gagal, unit dilepas.
+**Tugas terjadwal P1 (tiap menit):** pesanan menunggu pembayaran yang lewat 1 jam menjadi Dibatalkan, pembayaran gagal, unit dilepas (`pemesanan:batalkan-kedaluwarsa`).
 
 **Tes minimal:** dua user berebut unit terakhir (yang kedua ditolak tanpa tagihan); notifikasi settlement dua kali tidak mengubah apa pun (idempoten); settlement terlambat saat jatah habis dibatalkan dan direfund; serah terima tanpa jaminan ditolak untuk lepas kunci; denda dihitung per hari kalender.
 
@@ -96,8 +96,13 @@ Selesai bila: pembatalan dan refund, tagihan dan jaminan, review, dan servis ber
 | 46  | POST   | `/admin/servis/{id}/selesai`               | A     | perawatan, detail_perawatan, kendaraan | Menghitung jadwal servis berikutnya                                                                     |
 | 47  | POST   | `/admin/servis/{id}/batal`                 | A     | perawatan, kendaraan                   | Unit kembali tersedia                                                                                   |
 | 48  | PUT    | `/admin/servis/interval`                   | A     | pengaturan                             | Interval km, bawaan 5000                                                                                |
+| 58  | POST   | `/pemesanan/{id}/perpanjang` | U | pemesanan, pembayaran | **Tx + kunci tipe.** Hanya Berjalan, 1 sampai 7 hari (config); 409 bila masih ada perpanjangan menunggu; tanggal kembali maju setelah lunas |
+| 59  | POST   | `/pemesanan/{id}/perpanjang/pembayaran` | U | pembayaran | Snap token baru untuk perpanjangan yang masih menunggu |
+| 60  | POST   | `/pemesanan/{id}/sinkron-pembayaran` | U | pembayaran, pemesanan | Cadangan webhook: menarik status dari Midtrans dengan logika yang sama; dibatasi lajunya |
 
-**Tugas terjadwal P2 (harian):** pesanan Dikonfirmasi yang lewat tanggal kembali tanpa serah terima ditutup menjadi Dibatalkan (alasan tidak diambil), pembayaran tetap lunas, tanpa refund.
+**Tugas terjadwal P2 (harian):** pesanan Dikonfirmasi yang lewat tanggal kembali tanpa serah terima ditutup menjadi Dibatalkan (alasan tidak diambil), pembayaran tetap lunas, tanpa refund (`pemesanan:tutup-tidak-diambil`).
+
+**Tugas terjadwal P2 (tiap 10 menit):** refund yang masih tertunda dicoba ulang (`refund:ulangi-tertunda`).
 
 **Tes minimal:** pengajuan setelah H-1 ditolak; menyetujui pengajuan melepas unit dan menandai refund; admin tidak punya endpoint pembatalan sendiri; jaminan tidak bisa dikembalikan sebelum tagihan lunas.
 
@@ -107,7 +112,7 @@ Selesai bila: laporan, dashboard, profil, dan pemulihan kata sandi berjalan.
 
 | No  | Method | Path                   | Peran | Tabel                           | Catatan                                                                              |
 | --- | ------ | ---------------------- | ----- | ------------------------------- | ------------------------------------------------------------------------------------ |
-| 49  | GET    | `/profil`              | U     | pelanggan, akun                 | Email hanya dibaca                                                                   |
+| 49  | GET    | `/profil`              | U, A  | pelanggan, akun                 | Email hanya dibaca                                                                   |
 | 50  | POST   | `/profil`              | U, A  | pelanggan, akun                 | multipart/form-data; nama, WhatsApp, provinsi, kota, foto (admin: nama saja); Malang Raya dihitung server |
 | 51  | PUT    | `/profil/password`     | U, A  | akun                            | Minimal 8 karakter dan ada angka                    |
 | 52  | POST   | `/auth/lupa-password`  | G     | token_akun                      | Tautan 1 jam                                                                         |
@@ -115,8 +120,17 @@ Selesai bila: laporan, dashboard, profil, dan pemulihan kata sandi berjalan.
 | 54  | GET    | `/admin/dashboard`     | A     | pemesanan, kendaraan, perawatan | Hitungan status, daftar tugas admin, pengingat servis                                |
 | 55  | GET    | `/admin/laporan`       | A     | pemesanan, pembayaran           | Default 7 hari, periode dan status; pendapatan hanya Dikonfirmasi, Berjalan, Selesai |
 | 56  | GET    | `/admin/laporan/pdf`   | A     | pemesanan, pembayaran           | PDF; 409 bila data kosong                                                            |
+| 57  | GET    | `/auth/sesi`           | U, A  | akun                            | Sisa masa berlaku sesi (detik), tidak memperpanjang token; 401 bila sudah habis      |
+| 61  | GET    | `/admin/sampah` | A | tipe_kendaraan, kendaraan | Tipe dan unit yang dihapus, dengan sisa hari sebelum dibuang permanen |
+| 62  | DELETE | `/admin/sampah/tipe/{id}` | A | tipe_kendaraan, tipe_foto, kendaraan | Hapus permanen, wajib `konfirmasi=true`; foto dan unit di sampah milik tipe ikut terhapus |
+| 63  | DELETE | `/admin/sampah/unit/{id}` | A | kendaraan, detail_kendaraan | Hapus permanen, wajib `konfirmasi=true`; 409 bila unit punya riwayat |
+| 64  | POST   | `/admin/tipe/{id}/pulihkan` | A | tipe_kendaraan | 409 bila tipe tidak di tempat sampah |
+| 65  | POST   | `/admin/unit/{id}/pulihkan` | A | kendaraan | 409 bila tipenya masih di tempat sampah atau unit masih aktif |
+| 66  | POST   | `/admin/tipe/{id}/thumbnail` | A | tipe_kendaraan | Multipart, jpg, png, atau webp maks 2 MB; menggantikan thumbnail lama |
+| 67  | DELETE | `/admin/tipe/{id}/thumbnail` | A | tipe_kendaraan | Katalog kembali memakai foto galeri pertama |
+| 68  | DELETE | `/admin/tipe/{id}/foto/{id_foto}` | A | tipe_foto | Satu foto galeri, dihapus permanen beserta berkasnya |
 
-**Tugas terjadwal P3 (harian):** akun belum terverifikasi yang berumur lebih dari 30 hari dihapus.
+**Tugas terjadwal P3 (harian):** akun belum terverifikasi yang berumur lebih dari 30 hari dihapus (`akun:bersihkan-belum-verifikasi`); tipe dan unit tanpa riwayat yang di tempat sampah lebih dari 30 hari (`HARI_SAMPAH`) dihapus permanen (`sampah:bersihkan`).
 
 ## 7. Urutan pengerjaan dan ketergantungan
 

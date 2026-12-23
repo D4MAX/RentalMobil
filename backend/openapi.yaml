@@ -289,6 +289,39 @@ paths:
                 message: Logout berhasil
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/auth/sesi:
+    get:
+      tags:
+        - Auth
+      summary: Sisa masa berlaku sesi
+      description: Sisa masa berlaku token saat ini dalam detik (null bila token tanpa masa berlaku). Tidak memperpanjang token.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sesi masih berlaku
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      sisa_detik:
+                        type: integer
+                        nullable: true
+              example:
+                status: berhasil
+                message: Data berhasil ditemukan
+                data:
+                  sisa_detik: 7200
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/auth/lupa-password:
     post:
       tags:
@@ -819,7 +852,7 @@ paths:
       tags:
         - Pemesanan (user)
       summary: Detail pesanan saya
-      description: Objek aksi menentukan tombol yang tampil.
+      description: "Objek aksi menentukan tombol yang tampil. review: penilaian pelanggan untuk pesanan ini ({rating, komentar, tgl_review}; komentar boleh null), atau null bila belum dinilai."
       security:
         - bearerAuth: []
       parameters:
@@ -868,6 +901,7 @@ paths:
                   label_status_tampilan: Dikonfirmasi
                   jaminan: null
                   hasil_pemeriksaan: null
+                  review: null
                   aksi:
                     bisa_bayar: false
                     bisa_batalkan: false
@@ -1602,7 +1636,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Serahkan unit
-      description: "Status harus dikonfirmasi. HANYA menerima multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Untuk lepas_kunci, tiap item jaminan fisik wajib berupa foto di foto_jaminan[item] (jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat): malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, motor_stnk; luar_malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, booking_transportasi, booking_hotel. Foto yang kurang menolak serah terima dengan 422 per item dan status pesanan tidak berubah. Dengan sopir: tanpa jaminan, tanpa foto jaminan."
+      description: "Status harus dikonfirmasi. HANYA menerima multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Untuk lepas_kunci, tiap item jaminan fisik wajib berupa foto di foto_jaminan[item] (jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat): malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, motor_stnk; luar_malang_raya = ktp_asli, sim_c_asli, dokumen_tambahan, booking_transportasi, booking_hotel. Foto yang kurang menolak serah terima dengan 422 per item dan status pesanan tidak berubah. Dengan sopir: tanpa jaminan, tanpa foto jaminan, tetapi odometer_awal wajib."
       security:
         - bearerAuth: []
       parameters:
@@ -1652,7 +1686,7 @@ paths:
       tags:
         - Admin - Pemesanan
       summary: Selesaikan pesanan (pengembalian dan pemeriksaan)
-      description: "HANYA multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Field diratakan per bagian dan per jenis: kondisi[bagian], biaya[bagian], keterangan[bagian], foto[bagian], biaya_tambahan[jenis], keterangan_tambahan[jenis]. Denda per hari kalender sebesar tarif sewa per hari. Biaya antar luar Tlogomas diisi di biaya_tambahan[biaya_antar]. Jaminan (lepas_kunci) otomatis dikembalikan bila tagihan tambahan 0 atau langsung lunas (status_pembayaran_tagihan tunai atau transfer); bila tagihan belum lunas, jaminan ditahan dan otomatis dikembalikan begitu tagihan dilunasi lewat POST .../tagihan/lunas. Dengan sopir tidak punya jaminan (jaminan_status null). Jenis biaya tambahan: cuci, kelengkapan_hilang, biaya_antar, lainnya; tol dan parkir tidak dicatat karena dibayar langsung oleh penyewa saat perjalanan."
+      description: "HANYA multipart/form-data (application/json dijawab 415 FORMAT_TIDAK_DIDUKUNG). Field diratakan per bagian dan per jenis: kondisi[bagian], biaya[bagian], keterangan[bagian], foto[bagian], biaya_tambahan[jenis], keterangan_tambahan[jenis]. Denda per hari kalender sebesar tarif sewa per hari. Biaya antar luar Tlogomas diisi di biaya_tambahan[biaya_antar]. Biaya luar kota pada sewa dengan sopir ditentukan admin dan diisi di biaya_tambahan[lainnya] dengan catatan wajib di keterangan_tambahan[lainnya]. Jaminan (lepas_kunci) otomatis dikembalikan bila tagihan tambahan 0 atau langsung lunas (status_pembayaran_tagihan tunai atau transfer); bila tagihan belum lunas, jaminan ditahan dan otomatis dikembalikan begitu tagihan dilunasi lewat POST .../tagihan/lunas. Dengan sopir tidak punya jaminan (jaminan_status null). Jenis biaya tambahan: cuci, kelengkapan_hilang, biaya_antar, lainnya; tol dan parkir tidak dicatat karena dibayar langsung oleh penyewa saat perjalanan."
       security:
         - bearerAuth: []
       parameters:
@@ -2025,7 +2059,7 @@ paths:
       tags:
         - Admin - Tipe
       summary: Tambah tipe
-      description: "multipart/form-data, maksimal 3 foto. nama dan merk dirapikan otomatis (spasi ditrim dan digabung, huruf kapital di awal tiap kata, mis. tOYOta menjadi Toyota; singkatan 1-3 huruf yang kapital semua seperti BMW atau CR-V dibiarkan). tahun wajib (bilangan bulat 1990 sampai tahun berjalan + 1): tahun adalah atribut tipe, bukan unit. Kombinasi nama + merk + tahun unik (nama dan merk tanpa peka huruf besar kecil); Avanza 2019 dan Avanza 2024 adalah dua tipe berbeda. Yang sudah ada dijawab 422 dengan code TIPE_SUDAH_ADA."
+      description: "multipart/form-data, maksimal 5 foto galeri (RENTAL_MAKS_FOTO_TIPE; thumbnail tidak dihitung). nama dan merk dirapikan otomatis (spasi ditrim dan digabung, huruf kapital di awal tiap kata, mis. tOYOta menjadi Toyota; singkatan 1-3 huruf yang kapital semua seperti BMW atau CR-V dibiarkan). tahun wajib (bilangan bulat 1990 sampai tahun berjalan + 1): tahun adalah atribut tipe, bukan unit. Kombinasi nama + merk + tahun unik (nama dan merk tanpa peka huruf besar kecil); Avanza 2019 dan Avanza 2024 adalah dua tipe berbeda. Yang sudah ada dijawab 422 dengan code TIPE_SUDAH_ADA."
       security:
         - bearerAuth: []
       requestBody:
@@ -2143,7 +2177,7 @@ paths:
       tags:
         - Admin - Tipe
       summary: Ubah tipe
-      description: 'multipart/form-data, foto opsional, tanpa field _method (tidak ada PUT). Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total foto per tipe maksimal 3 (lebih dari itu 422: penuh = "Foto sudah 3 (maksimal 3). Hapus foto lama dulu sebelum menambah."; masih ada sisa tetapi kelebihan = "Foto tinggal bisa ditambah {sisa} lagi (sudah ada {ada}, maksimal 3)."; tidak ada yang berubah). Tanpa foto atau kolom foto kosong, foto lama dibiarkan. Untuk menghapus satu foto gunakan DELETE /admin/tipe/{id}/foto/{id_foto}. Tarif yang dikosongkan berarti jenis sewa itu tidak ditawarkan; minimal satu tarif terisi. Tarif baru hanya berlaku untuk pesanan baru. Untuk membuat tipe baru gunakan POST /admin/tipe. nama dan merk dirapikan otomatis dan kombinasinya harus unik tanpa peka huruf besar kecil (tipe itu sendiri diabaikan); bentrok dengan tipe lain dijawab 422 TIPE_SUDAH_ADA, dan bentrok dengan tipe di tempat sampah 422 TIPE_ADA_DI_SAMPAH (lihat POST /admin/tipe).'
+      description: 'multipart/form-data, foto opsional, tanpa field _method (tidak ada PUT). Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total foto galeri per tipe maksimal 5 (RENTAL_MAKS_FOTO_TIPE; lebih dari itu 422: penuh = "Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah."; masih ada sisa tetapi kelebihan = "Foto tinggal bisa ditambah {sisa} lagi (sudah ada {ada}, maksimal 5)."; tidak ada yang berubah). Tanpa foto atau kolom foto kosong, foto lama dibiarkan. Untuk menghapus satu foto gunakan DELETE /admin/tipe/{id}/foto/{id_foto}. Tarif yang dikosongkan berarti jenis sewa itu tidak ditawarkan; minimal satu tarif terisi. Tarif baru hanya berlaku untuk pesanan baru. Untuk membuat tipe baru gunakan POST /admin/tipe. nama dan merk dirapikan otomatis dan kombinasinya harus unik tanpa peka huruf besar kecil (tipe itu sendiri diabaikan); bentrok dengan tipe lain dijawab 422 TIPE_SUDAH_ADA, dan bentrok dengan tipe di tempat sampah 422 TIPE_ADA_DI_SAMPAH (lihat POST /admin/tipe).'
       security:
         - bearerAuth: []
       parameters:
@@ -3417,7 +3451,8 @@ components:
         tujuan:
           type: string
           example: Malang, Batu
-          description: Wajib untuk dengan_sopir, teks bebas
+          maxLength: 1000
+          description: "Wajib untuk dengan_sopir. Teks bebas tanpa pembatasan wilayah; biaya luar kota ditentukan admin saat pengembalian (biaya_tambahan[lainnya])"
         catatan:
           type: string
           example: Mohon unit bersih
@@ -3482,6 +3517,11 @@ components:
           type: integer
           example: 3
           description: Harus ada di daftar unit dari endpoint unit-tersedia
+        odometer_awal:
+          type: integer
+          minimum: 0
+          example: 45800
+          description: "Wajib untuk dengan_sopir (saran: km_terakhir unit yang dipilih, boleh diubah). Untuk lepas_kunci diabaikan: diambil otomatis dari km_terakhir unit."
         catatan_kondisi:
           type: string
           example: Ada baret halus di kap
@@ -3550,7 +3590,7 @@ components:
         - id_kendaraan
     PengembalianForm:
       type: object
-      description: "multipart/form-data, diratakan agar mudah diisi di Swagger. Wajib 8 bagian mobil (depan, belakang, sisi_kiri, sisi_kanan, atap, kaca_lampu, ban_velg, interior) di kondisi[bagian]; bagian yang bukan baik wajib punya biaya[bagian] dan foto[bagian]. Kolom lepas kunci (odometer_akhir, bbm_akhir, biaya_kekurangan_bbm, kebersihan) hanya wajib untuk lepas_kunci. Nama field memakai kurung siku. Kosongkan (hapus) kolom foto yang tidak dipakai."
+      description: "multipart/form-data, diratakan agar mudah diisi di Swagger. Wajib 8 bagian mobil (depan, belakang, sisi_kiri, sisi_kanan, atap, kaca_lampu, ban_velg, interior) di kondisi[bagian]; bagian yang bukan baik wajib punya biaya[bagian] dan foto[bagian]. odometer_akhir wajib untuk semua jenis sewa. Kolom lepas kunci (bbm_akhir, biaya_kekurangan_bbm, kebersihan) hanya wajib untuk lepas_kunci. Nama field memakai kurung siku. Kosongkan (hapus) kolom foto yang tidak dipakai."
       properties:
         tgl_kembali:
           type: string
@@ -3562,7 +3602,7 @@ components:
         odometer_akhir:
           type: integer
           example: 46100
-          description: Wajib untuk lepas_kunci
+          description: "Wajib untuk semua jenis sewa. Harus lebih besar dari odometer awal, juga di preview (422 \"Odometer akhir harus lebih besar dari odometer awal (45.800 km).\"). Memperbarui km_terakhir unit."
         bbm_akhir:
           type: string
           enum:
@@ -3777,7 +3817,7 @@ components:
         biaya_tambahan[lainnya]:
           type: integer
           maximum: 100000000
-          description: "Nominal rupiah untuk lainnya. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
+          description: "Nominal rupiah untuk lainnya, termasuk biaya luar kota pada sewa dengan sopir. Kosong atau 0 berarti tidak ada. Satu isian per jenis."
         keterangan_tambahan[cuci]:
           type: string
           description: "Wajib bila biaya_tambahan[cuci] lebih dari 0, maks 255 karakter."
@@ -3876,15 +3916,15 @@ components:
           items:
             type: string
             format: binary
-          maxItems: 3
-          description: "jpg atau png, maks 2 MB per berkas. Maksimal 3 berkas per permintaan dan total 3 foto per tipe (saat ubah, foto ditambahkan ke yang sudah ada). Nama field harus foto[] (dengan kurung siku) agar dibaca PHP sebagai daftar."
+          maxItems: 5
+          description: "jpg atau png, maks 2 MB per berkas. Maksimal 5 berkas per permintaan dan total 5 foto per tipe (RENTAL_MAKS_FOTO_TIPE; saat ubah, foto ditambahkan ke yang sudah ada). Nama field harus foto[] (dengan kurung siku) agar dibaca PHP sebagai daftar."
       required:
         - nama
         - merk
         - tahun
         - kursi
         - bahan_bakar
-      description: 'Tarif minimal 1 (0 sama dengan tidak ditawarkan). Foto: pilih berkas gambar, maksimal 3. Kalau tidak mengunggah foto, hapus item "string" bawaan Swagger di kolom foto.'
+      description: 'Tarif minimal 1 (0 sama dengan tidak ditawarkan). Foto: pilih berkas gambar, maksimal 5. Kalau tidak mengunggah foto, hapus item "string" bawaan Swagger di kolom foto.'
     UnitForm:
       type: object
       description: "Form untuk POST /admin/unit (multipart/form-data) dan PUT /admin/unit/{id} (x-www-form-urlencoded). Objek detail diratakan dengan kurung siku. Kolom opsional boleh dikosongkan. Tahun tidak lagi dikirim di sini (atribut tipe); field tahun yang terkirim diabaikan."

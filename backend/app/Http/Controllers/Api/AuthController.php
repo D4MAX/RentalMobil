@@ -69,6 +69,14 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logout berhasil']);
     }
 
+    /** Sisa masa berlaku token (detik), null bila token tanpa masa berlaku. */
+    public function sesi(Request $request): JsonResponse
+    {
+        $habis = $request->user()->currentAccessToken()->expires_at;
+
+        return response()->json(['data' => ['sisa_detik' => $habis ? (int) ceil(now()->diffInSeconds($habis)) : null]]);
+    }
+
     public function me(Request $request): AkunResource
     {
         return new AkunResource($request->user()->load('pelanggan'));

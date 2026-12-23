@@ -57,7 +57,7 @@ class PemesananController extends Controller
     {
         $pemesanan = Pemesanan::query()
             ->where('id_pelanggan', $request->user()->pelanggan->id_pelanggan) // milik sendiri; selain itu 404
-            ->with(['tipe:id_tipe,nama,tahun', 'review:id_review,id_pemesanan', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
+            ->with(['tipe:id_tipe,nama,tahun', 'review:id_review,id_pemesanan,rating,komentar,tgl_review', 'kendaraan:id_kendaraan,plat_nomor', 'pembayaran'])
             ->findOrFail($id);
 
         return response()->json(['data' => PemesananUserResource::detail($pemesanan)->resolve()]);

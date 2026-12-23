@@ -117,7 +117,8 @@ class NotaReviewTest extends TestCase
     {
         [$budi, $token] = $this->buatPelanggan();
         $p = $this->buatPesanan($budi, $this->buatTipe(1), ['status' => 'selesai']);
-        $this->assertTrue($this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->json('data.aksi.bisa_review'));
+        $detail = $this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->assertJsonPath('data.review', null)->assertJsonPath('data.aksi.bisa_review', true);
+        $this->assertArrayHasKey('review', $detail->json('data'));
 
         $this->sebagai($token, 'POST', self::API."/{$p->id_pemesanan}/review", ['rating' => 5, 'komentar' => 'Mobil bersih dan nyaman'])->assertCreated()
             ->assertJsonPath('data', ['rating' => 5, 'komentar' => 'Mobil bersih dan nyaman']);
@@ -125,7 +126,9 @@ class NotaReviewTest extends TestCase
         $review = Review::where('id_pemesanan', $p->id_pemesanan)->sole();
         $this->assertSame([5, 'Mobil bersih dan nyaman', now()->toDateString(), false], [$review->rating, $review->komentar, $review->tgl_review->toDateString(), $review->tampil_di_katalog]);
         $this->assertDatabaseHas('log_aktivitas', ['id_objek' => $p->id_pemesanan, 'id_akun' => $budi->id_akun, 'pelaku' => 'pelanggan', 'aksi' => 'Pelanggan memberi review']);
-        $this->assertFalse($this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->json('data.aksi.bisa_review'));
+        // Pemilik melihat reviewnya sendiri walau belum ditampilkan di katalog
+        $this->sebagai($token, 'GET', self::API."/{$p->id_pemesanan}")->assertJsonPath('data.aksi.bisa_review', false)
+            ->assertJsonPath('data.review', ['rating' => 5, 'komentar' => 'Mobil bersih dan nyaman', 'tgl_review' => now()->toDateString()]);
 
         $this->sebagai($token, 'POST', self::API."/{$p->id_pemesanan}/review", ['rating' => 1])->assertStatus(409)->assertJsonPath('code', 'SUDAH_ADA_REVIEW');
         $this->assertSame(1, Review::count());

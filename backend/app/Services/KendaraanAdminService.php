@@ -26,9 +26,6 @@ use Throwable;
  */
 class KendaraanAdminService
 {
-    /** Batas total foto per tipe (Spek API bagian 8). */
-    public const MAKS_FOTO_TIPE = 3;
-
     public function __construct(private KetersediaanService $ketersediaan) {}
 
     // ------------------------------------------------------------------ tipe
@@ -122,7 +119,7 @@ class KendaraanAdminService
     }
 
     /**
-     * Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total per tipe maksimal 3 (lebih dari itu 422 dan tidak ada
+     * Foto yang dikirim DITAMBAHKAN ke foto yang sudah ada; total per tipe maksimal rental.maks_foto_tipe (lebih dari itu 422 dan tidak ada
      * yang berubah). Tanpa foto, foto lama dibiarkan. Satu foto dihapus lewat hapusFoto(). Tipe boleh punya 0 foto.
      * Tarif baru hanya berlaku untuk pesanan baru: pesanan lama menyimpan total_biaya sendiri.
      *
@@ -141,11 +138,12 @@ class KendaraanAdminService
                 if ($foto) {
                     // Dihitung di bawah kunci tipe, jadi dua unggahan bersamaan tidak bisa sama-sama lolos batas
                     $ada = TipeFoto::where('id_tipe', $id)->count();
-                    $sisa = self::MAKS_FOTO_TIPE - $ada;
+                    $maks = config('rental.maks_foto_tipe');
+                    $sisa = $maks - $ada;
                     if (count($foto) > $sisa) {
                         throw ValidationException::withMessages(['foto' => [$sisa <= 0
-                            ? 'Foto sudah '.$ada.' (maksimal '.self::MAKS_FOTO_TIPE.'). Hapus foto lama dulu sebelum menambah.'
-                            : "Foto tinggal bisa ditambah {$sisa} lagi (sudah ada {$ada}, maksimal ".self::MAKS_FOTO_TIPE.').',
+                            ? "Foto sudah {$ada} (maksimal {$maks}). Hapus foto lama dulu sebelum menambah."
+                            : "Foto tinggal bisa ditambah {$sisa} lagi (sudah ada {$ada}, maksimal {$maks}).",
                         ]]);
                     }
                     $this->simpanFoto($tipe, $foto, $tersimpan, (int) TipeFoto::where('id_tipe', $id)->max('urutan'));

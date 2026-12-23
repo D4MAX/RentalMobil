@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * /admin/tipe (Spek API bagian 8). Ubah tipe adalah POST /admin/tipe/{id} (multipart/form-data, foto opsional): PHP tidak
  * mengurai multipart pada PUT, jadi tidak ada PUT dan tidak perlu field `_method`. Foto yang dikirim ditambahkan
- * (total maks 3); satu foto dihapus lewat DELETE /admin/tipe/{id}/foto/{id_foto}. Thumbnail katalog terpisah dari galeri:
+ * (total maks rental.maks_foto_tipe); satu foto dihapus lewat DELETE /admin/tipe/{id}/foto/{id_foto}. Thumbnail katalog terpisah dari galeri:
  * POST/DELETE /admin/tipe/{id}/thumbnail.
  */
 class TipeAdminController extends Controller
@@ -94,6 +94,7 @@ class TipeAdminController extends Controller
         }
 
         $maksTarif = (int) config('rental.maks_tarif_per_hari');
+        $maksFoto = config('rental.maks_foto_tipe');
         $pesanTarif = 'Tarif maksimal Rp '.number_format($maksTarif, 0, ',', '.').' per hari';
 
         $d = $request->validate([
@@ -105,13 +106,13 @@ class TipeAdminController extends Controller
             'harga_sopir_per_hari' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'harga_lepas_kunci_manual' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
             'harga_lepas_kunci_matic' => ['nullable', 'integer', 'min:1', 'max:'.$maksTarif],
-            'foto' => ['nullable', 'array', 'max:3'],
+            'foto' => ['nullable', 'array', 'max:'.$maksFoto],
             'foto.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'], // nullable: kolom foto kosong dari form dianggap tidak dikirim
         ], [
             'harga_sopir_per_hari.max' => $pesanTarif,
             'harga_lepas_kunci_manual.max' => $pesanTarif,
             'harga_lepas_kunci_matic.max' => $pesanTarif,
-            'foto.max' => 'Foto maksimal 3 berkas.',
+            'foto.max' => "Foto maksimal {$maksFoto} berkas.",
             'foto.*.max' => 'Setiap foto maksimal 2 MB',
             'foto.*.mimes' => 'Foto harus berformat jpg atau png',
         ]);

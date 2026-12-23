@@ -395,8 +395,14 @@ class AdminPengembalianTest extends TestCase
         $rusak = $this->semuaBaik();
         $rusak[2] = ['bagian' => 'sisi_kiri', 'kondisi' => 'lecet', 'keterangan' => 'Baret'];
 
-        // Odometer lebih kecil dari odometer awal (45800)
-        $this->kirim($url, $this->bodyTanpaTagihan(['odometer_akhir' => 45000]))->assertStatus(422)->assertJsonValidationErrors('odometer_akhir');
+        // Odometer akhir harus lebih besar dari odometer awal (45800): lebih kecil dan sama persis ditolak, juga di preview
+        foreach ([45000, 45800] as $km) {
+            foreach ([$url, "{$url}/preview"] as $u) {
+                $this->kirim($u, $this->bodyTanpaTagihan(['odometer_akhir' => $km]))->assertStatus(422)->assertJsonPath('code', 'VALIDASI_GAGAL')
+                    ->assertJsonPath('errors.odometer_akhir.0', 'Odometer akhir harus lebih besar dari odometer awal (45.800 km).');
+            }
+        }
+        $this->kirim("{$url}/preview", $this->bodyTanpaTagihan(['odometer_akhir' => 45801]))->assertOk();
         // Kondisi bukan baik: biaya dan foto bagian itu wajib
         $r = $this->kirim($url, $this->bodyTanpaTagihan(['kondisi' => $rusak]), false)->assertStatus(422);
         $this->assertSame(['biaya.sisi_kiri', 'foto.sisi_kiri'], array_keys($r->json('errors')));
@@ -555,6 +561,20 @@ class AdminPengembalianTest extends TestCase
         $this->assertStringContainsString('Biaya antar: Di luar area yang ditentukan', Pembayaran::where('jenis', 'tambahan')->value('catatan'));
     }
 
+    public function test_biaya_luar_kota_dengan_sopir_dicatat_di_lainnya_dengan_catatan_wajib(): void
+    {
+        $p = $this->berjalan(['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Surabaya, Banyuwangi', 'lokasi_jemput' => 'Stasiun']);
+        $this->panggil(self::API."/{$p->id_pemesanan}", [], 'GET')->assertOk()->assertJsonPath('data.tujuan', 'Surabaya, Banyuwangi');
+
+        $url = self::API."/{$p->id_pemesanan}/pengembalian";
+        $r = $this->kirim($url, $this->bodyTanpaTagihan(['biaya_tambahan' => [['jenis' => 'lainnya', 'nominal' => 500000]]]))->assertStatus(422);
+        $this->assertSame(['keterangan_tambahan.lainnya' => ['Catatan biaya lainnya wajib diisi karena biayanya lebih dari 0']], $r->json('errors'));
+
+        $this->kirim($url, $this->bodyTanpaTagihan(['biaya_tambahan' => [['jenis' => 'lainnya', 'keterangan' => 'Luar kota ke Banyuwangi', 'nominal' => 500000]]]))
+            ->assertOk()->assertJsonPath('data.ringkasan.biaya_lain', 500000);
+        $this->assertSame('Luar kota ke Banyuwangi', BiayaTambahan::where('jenis', 'lainnya')->sole()->keterangan);
+    }
+
     public function test_detail_menyarankan_unit_perlu_servis_hanya_bila_pengingat_perlu_servis(): void
     {
         $p = $this->berjalan();
@@ -603,7 +623,28 @@ class AdminPengembalianTest extends TestCase
         $this->assertSame(1, Pengembalian::where('id_pemesanan', $p->id_pemesanan)->count());
     }
 
-    public function test_dengan_sopir_tanpa_jaminan_bbm_dan_odometer(): void
+    public function test_dengan_sopir_odometer_akhir_wajib_dan_menggerakkan_pengingat_servis(): void
+    {
+        Pengaturan::updateOrCreate(['kunci' => 'interval_km'], ['nilai' => '5000']);
+        $p = $this->berjalan(['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
+        $p->kendaraan->update(['km_awal' => 45800, 'km_terakhir' => 45800]);
+        $url = self::API."/{$p->id_pemesanan}/pengembalian";
+        $body = ['tgl_kembali' => now()->toDateString(), 'jam_kembali' => '20:00', 'kondisi' => $this->semuaBaik(), 'disetujui_penyewa' => true];
+
+        foreach ([$url, "{$url}/preview"] as $u) {
+            $r = $this->kirim($u, $body)->assertStatus(422);
+            $this->assertSame(['odometer_akhir'], array_keys($r->json('errors')), 'BBM dan kebersihan tidak dituntut');
+            $this->kirim($u, $body + ['odometer_akhir' => 45800])->assertStatus(422)
+                ->assertJsonPath('errors.odometer_akhir.0', 'Odometer akhir harus lebih besar dari odometer awal (45.800 km).');
+        }
+
+        $this->kirim($url, $body + ['odometer_akhir' => 50900])->assertOk()->assertJsonPath('data.ringkasan.kekurangan_bbm', 0);
+        $this->assertSame([50900, 50900], [Pengembalian::sole()->odometer_akhir, $p->kendaraan->fresh()->km_terakhir]);
+        $status = collect($this->panggil('/api/v1/admin/servis/status-unit', [], 'GET')->json('data'))->firstWhere('id_kendaraan', $p->id_kendaraan);
+        $this->assertSame('perlu_servis', $status['status']);
+    }
+
+    public function test_dengan_sopir_tanpa_jaminan_dan_bbm(): void
     {
         $p = $this->berjalan(['jenis_sewa' => 'dengan_sopir', 'transmisi' => null, 'metode_ambil' => null, 'tujuan' => 'Batu', 'lokasi_jemput' => 'Stasiun']);
         $this->assertSame(0, Jaminan::count());
@@ -611,7 +652,7 @@ class AdminPengembalianTest extends TestCase
         // Kolom lepas kunci tidak dituntut; biaya kekurangan BBM yang terkirim diabaikan (BBM sudah termasuk tarif sopir)
         $this->kirim(self::API."/{$p->id_pemesanan}/pengembalian", [
             'tgl_kembali' => now()->addDay()->toDateString(), 'jam_kembali' => '20:00', 'kondisi' => $this->semuaBaik(),
-            'disetujui_penyewa' => true, 'biaya_kekurangan_bbm' => 99999,
+            'disetujui_penyewa' => true, 'biaya_kekurangan_bbm' => 99999, 'odometer_akhir' => 46000,
         ])->assertOk()
             ->assertJsonPath('data.ringkasan.kekurangan_bbm', 0)->assertJsonPath('data.ringkasan.denda_keterlambatan', 300000)
             ->assertJsonPath('data.jaminan_status', null)->assertJsonPath('data.unit_status', 'tersedia');

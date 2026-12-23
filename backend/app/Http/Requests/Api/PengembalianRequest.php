@@ -68,8 +68,10 @@ class PengembalianRequest extends ApiRequest
             'servis.tingkat' => [Rule::requiredIf(fn () => $this->boolean('unit_perlu_servis')), 'nullable', 'in:ringan,sedang,perlu_bengkel'],
             'servis.keperluan' => [Rule::requiredIf(fn () => $this->boolean('unit_perlu_servis')), 'nullable', 'string', 'max:100'],
 
+            // Semua jenis sewa: menggerakkan pengingat servis unit; harus > odometer awal (diperiksa AdminPemesananService)
+            'odometer_akhir' => ['required', 'integer', 'min:0'],
+
             // Khusus lepas kunci (dengan sopir sudah termasuk BBM dan tanpa jaminan)
-            'odometer_akhir' => [$kunci ? 'required' : 'nullable', 'integer', 'min:0'],
             'bbm_akhir' => [$kunci ? 'required' : 'nullable', 'in:'.implode(',', SerahTerimaRequest::BBM)],
             'biaya_kekurangan_bbm' => [$kunci ? 'required' : 'nullable', 'integer', 'min:0', $maks],
             'kebersihan' => [$kunci ? 'required' : 'nullable', 'in:bersih,kotor_biasa,sangat_kotor'],

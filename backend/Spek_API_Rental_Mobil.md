@@ -49,7 +49,7 @@ Dokumen ini menggantikan `openapi.yaml` dan `mock-server.php` yang lama. Keduany
 | Kelompok | Guest | User | Admin |
 |---|---|---|---|
 | `/auth/*` (register, verifikasi email, login, lupa dan reset kata sandi) | Ya | - | - |
-| `/auth/logout`, `/me`, `/profil`, `/profil/password` | - | Ya | Ya |
+| `/auth/logout`, `/auth/sesi`, `/me`, `/profil`, `/profil/password` | - | Ya | Ya |
 | `/katalog/*`, `/info` | Ya | Ya | Ya |
 | `/pemesanan/*` | - | Ya (milik sendiri) | - |
 | `/admin/*` | - | - | Ya |
@@ -87,6 +87,9 @@ Body: `email`, `password`.
 
 ### POST `/auth/logout`
 Mencabut token saat ini. **200** `{"status": "berhasil", "message": "Logout berhasil"}` (sebelumnya 204).
+
+### GET `/auth/sesi` (user, admin)
+**200:** `{"data": {"sisa_detik": 7200}}`, sisa masa berlaku token saat ini (`null` bila token tanpa masa berlaku). **Tidak memperpanjang token**, jadi aman dipanggil tampilan untuk mengeluarkan user otomatis saat sesi habis. **401** `BELUM_LOGIN` bila sudah habis.
 
 ### POST `/auth/lupa-password`
 Body: `email`. Selalu **200** dengan pesan yang sama (`"Jika email terdaftar, instruksi reset kata sandi telah dikirim"`), email terdaftar atau tidak (anti enumerasi); akun nonaktif juga tidak dikirimi apa pun.
@@ -171,7 +174,7 @@ Membuat pesanan berstatus `menunggu_pembayaran` dan transaksi Midtrans.
 | `setuju_syarat` | wajib `true` (semua jenis sewa) |
 | `transmisi` | wajib untuk `lepas_kunci` |
 | `setuju_syarat_jaminan` | wajib `true` untuk `lepas_kunci` |
-| `tujuan` | wajib untuk `dengan_sopir`, teks bebas (boleh lebih dari satu tujuan); diperiksa admin setelah pesanan Dikonfirmasi |
+| `tujuan` | wajib untuk `dengan_sopir`, teks bebas maks 1000 karakter (boleh lebih dari satu tujuan), tanpa pembatasan wilayah. Tampil di detail pesanan user dan admin (`data.tujuan`). Biaya luar kota tidak dihitung saat memesan: ditentukan admin saat pengembalian lewat `biaya_tambahan[lainnya]` |
 
 Urutan pemeriksaan (galat pertama yang kena dikembalikan):
 1. Validasi 422.
@@ -206,11 +209,14 @@ Daftar pesanan milik user. Query: `tab` (`berlangsung` berisi `menunggu_pembayar
   "metode_ambil": "diantar", "lokasi_jemput": "Jl. Veteran No. 5", "tujuan": null, "total_biaya": 900000, "plat_nomor": null,
   "pembayaran": {"metode": "qris", "status": "lunas", "kode_pembayaran": "PSN-0015-1"},
   "tagihan_tambahan": null, "tagihan_tambahan_belum_lunas": false, "label_status_tampilan": "Dikonfirmasi", "jaminan": null, "hasil_pemeriksaan": null,
+  "review": null,
   "aksi": {"bisa_bayar": false, "bisa_batalkan": false, "bisa_ajukan_pembatalan": true,
            "bisa_review": false, "alasan_review": null, "bisa_unduh_nota": true, "bisa_perpanjang": false, "bisa_pesan_lagi": false,
            "tarif_per_hari": null, "maks_perpanjang_hari": null}
 }}
 ```
+`review`: penilaian pelanggan untuk pesanan ini, `{"rating": 5, "komentar": "...", "tgl_review": "2026-11-13"}` (`komentar` boleh `null`), atau `null` bila belum dinilai. Tetap terlihat oleh pemiliknya walau belum ditampilkan di katalog.
+
 Objek `aksi` menentukan tombol di tampilan (tombol yang tidak boleh tidak ditampilkan). Nilainya dihitung dari status dan tanggal. `bisa_review` hanya `true` untuk pesanan `selesai` yang belum direview dan tidak punya tagihan tambahan belum lunas; bila hanya tagihan itu yang menghalangi, `alasan_review` berisi "Selesaikan dulu tagihan tambahan sebelum memberi penilaian." (selain itu `null`) supaya tombol bisa dinonaktifkan dengan keterangan. `bisa_perpanjang` hanya `true` saat status `berjalan` dan tidak ada perpanjangan yang menunggu pembayaran; tombol Perpanjang sewa memanggil `POST /pemesanan/{id}/perpanjang` (bukan membuat pesanan baru). `aksi.tarif_per_hari` (angka yang sama persis dengan yang dipakai backend menagih: `total_biaya / durasi`) dan `aksi.maks_perpanjang_hari` (batas `tambah_hari`, config `rental.maks_perpanjang_hari`) terisi hanya saat status `berjalan`, selain itu `null`; tampilan memakainya untuk perkiraan biaya (tarif x tambah hari) dan pilihan hari.
 
 ### POST `/pemesanan/{id}/pembayaran`
@@ -290,7 +296,7 @@ Pesanan `menunggu_pembayaran` yang lewat `batas_pembayaran`: pembayaran `gagal`,
 | `kursi` | wajib, bilangan bulat |
 | `bahan_bakar` | wajib (`bensin`, `diesel`) |
 | `harga_sopir_per_hari`, `harga_lepas_kunci_manual`, `harga_lepas_kunci_matic` | minimal satu terisi; masing-masing bilangan bulat 1 sampai `config('rental.maks_tarif_per_hari')` (bawaan 10.000.000; env `RENTAL_MAKS_TARIF_PER_HARI`). Di atas itu **422** per kolom: "Tarif maksimal Rp 10.000.000 per hari" (berlaku untuk tambah dan ubah) |
-| `foto[]` | maksimal 3 berkas, jpg atau png, maks 2 MB |
+| `foto[]` | maksimal `config('rental.maks_foto_tipe')` berkas (bawaan 5; env `RENTAL_MAKS_FOTO_TIPE`), jpg atau png, maks 2 MB. Batas berlaku untuk total galeri: saat ubah, foto yang dikirim ditambahkan ke yang sudah ada. Thumbnail tidak dihitung. **422** `errors.foto`: "Foto maksimal 5 berkas.", "Foto tinggal bisa ditambah 1 lagi (sudah ada 4, maksimal 5).", atau "Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah." |
 
 - **Thumbnail katalog** terpisah dari galeri: satu berkas per tipe (kolom `tipe_kendaraan.thumbnail_path`), `tipe_foto` tetap galeri saja. Mengganti thumbnail tidak mengubah galeri, dan menambah atau menghapus foto galeri tidak mengubah thumbnail. Respons tipe admin memuat `thumbnail` (URL thumbnail khusus, `null` bila belum diunggah, **tanpa** cadangan galeri) dan `foto: [{"id", "url"}]` (galeri):
 ```json
@@ -390,6 +396,8 @@ Status harus `dikonfirmasi`. **Hanya `multipart/form-data`**; `application/json`
 | `id_kendaraan` | wajib, harus ada di daftar `unit` dari endpoint di atas |
 | `catatan_kondisi` | opsional |
 | `foto_kondisi[]` | opsional (gambar, maks 5 MB per berkas, maks 10) |
+| **Khusus `dengan_sopir`** | |
+| `odometer_awal` | wajib, bilangan bulat minimal 0 (**422** "odometer awal wajib diisi"). Tampilan mengisi saran dari `km_terakhir` unit yang dipilih (`unit-tersedia`), boleh diubah admin |
 | **Khusus `lepas_kunci`** | |
 | `jaminan[dokumen_tambahan]` | wajib, jenis dokumen: `ktm`, `kk`, `npwp`, `bpjs`, `paspor` (butir c) |
 | `foto_jaminan[ktp_asli]`, `foto_jaminan[sim_c_asli]` | **berkas foto wajib** (butir a dan b) |
@@ -403,7 +411,7 @@ Status harus `dikonfirmasi`. **Hanya `multipart/form-data`**; `application/json`
 Foto jaminan: jpg atau png, maks 2 MB per berkas, disimpan di penyimpanan privat (bukan publik). Foto yang kurang menolak serah terima dengan **422** per item (mis. `foto_jaminan.ktp_asli`: "Foto KTP asli wajib diunggah") dan status pesanan tidak berubah. Untuk `dengan_sopir` tidak ada jaminan dan tidak ada foto jaminan.
 
 - **200:** status `berjalan`, unit dianggap disewa, `jaminan.status = ditahan` (lepas kunci), tersimpan di `serah_terima`.
-`odometer_awal` tidak diisi admin: diambil otomatis dari `km_terakhir` unit (tercatat dari input unit, servis, dan pengembalian). Bila `RENTAL_BATASI_TANGGAL=true` (bawaan), serah terima sebelum `tgl_mulai` ditolak **409** `SERAH_TERIMA_BELUM_WAKTUNYA`.
+`odometer_awal` untuk `lepas_kunci` tidak diisi admin (diabaikan bila dikirim): diambil otomatis dari `km_terakhir` unit (tercatat dari input unit, servis, dan pengembalian). Bila `RENTAL_BATASI_TANGGAL=true` (bawaan), serah terima sebelum `tgl_mulai` ditolak **409** `SERAH_TERIMA_BELUM_WAKTUNYA`.
 - **409** `UNIT_SUDAH_DIPAKAI`, **409** `STATUS_TIDAK_VALID`, **422** validasi.
 
 ### POST `/admin/pemesanan/{id}/pengembalian/preview`
@@ -419,14 +427,14 @@ Menyelesaikan pesanan. Status harus `berjalan`. **Hanya `multipart/form-data`** 
 | `biaya[<bagian>]` | bulat 0 sampai `config('rental.maks_nominal_admin')` (bawaan 100.000.000; env `RENTAL_MAKS_NOMINAL_ADMIN`); wajib jika `kondisi[<bagian>]` bukan `baik`, diabaikan jika `baik`. Di atas batas **422** "Biaya perbaikan bagian depan maksimal Rp 100.000.000" |
 | `keterangan[<bagian>]` | wajib jika `kondisi[<bagian>]` bukan `baik` (catatan kerusakan masuk tagihan tambahan); maks 255 karakter |
 | `foto[<bagian>]` | satu foto per bagian; wajib jika `kondisi[<bagian>]` bukan `baik`; opsional untuk bagian baik. Disimpan privat dan terkait ke bagiannya, sehingga terlihat bagian mana yang perlu diservis |
-| `biaya_tambahan[<jenis>]` | opsional, nominal per jenis (maks `maks_nominal_admin`, di atasnya **422** "Biaya biaya antar maksimal Rp 100.000.000"): `cuci`, `kelengkapan_hilang`, `biaya_antar`, `lainnya` (kosong atau 0 = tidak ada; satu isian per jenis). Tol dan parkir tidak dicatat: pada sewa dengan sopir dibayar langsung oleh penyewa saat perjalanan |
-| `keterangan_tambahan[<jenis>]` | wajib jika `biaya_tambahan[<jenis>]` lebih dari 0; maks 255 karakter |
+| `biaya_tambahan[<jenis>]` | opsional, nominal per jenis (maks `maks_nominal_admin`, di atasnya **422** "Biaya biaya antar maksimal Rp 100.000.000"): `cuci`, `kelengkapan_hilang`, `biaya_antar`, `lainnya` (kosong atau 0 = tidak ada; satu isian per jenis). Biaya luar kota pada sewa dengan sopir ditentukan admin dan diisi di `lainnya`; bila ada biaya lain-lain lagi, jumlahkan dan rinci di catatannya. Tol dan parkir tidak dicatat: pada sewa dengan sopir dibayar langsung oleh penyewa saat perjalanan |
+| `keterangan_tambahan[<jenis>]` | wajib jika `biaya_tambahan[<jenis>]` lebih dari 0 (**422** "Catatan biaya lainnya wajib diisi karena biayanya lebih dari 0"); maks 255 karakter |
 | `disetujui_penyewa` | wajib `true` |
 | `catatan_admin` | opsional |
 | `status_pembayaran_tagihan` | `belum_dibayar`, `tunai`, atau `transfer` |
 | `unit_perlu_servis` | boolean; jika `true`, wajib `servis[tingkat]` dan `servis[keperluan]` |
+| `odometer_akhir` | wajib untuk semua jenis sewa, harus **lebih besar** dari odometer awal (sama persis ditolak), di preview maupun saat menyimpan: **422** `errors.odometer_akhir` "Odometer akhir harus lebih besar dari odometer awal (10.000 km)." Memperbarui `km_terakhir` unit, sehingga pengingat servis ikut bergerak |
 | **Khusus `lepas_kunci`** | |
-| `odometer_akhir` | wajib, tidak boleh lebih kecil dari odometer awal (km unit saat serah terima); memperbarui `km_terakhir` unit |
 | `bbm_akhir`, `biaya_kekurangan_bbm`, `kebersihan` | wajib; `biaya_kekurangan_bbm` maks `maks_nominal_admin` (**422** "Biaya kekurangan BBM maksimal Rp 100.000.000") |
 
 Total tagihan tambahan (denda + BBM + kerusakan + biaya tambahan) melebihi `maks_total_biaya` dijawab **422** `TOTAL_MELEBIHI_BATAS`, baik di preview maupun saat menyimpan (tidak ada yang disimpan).
@@ -441,7 +449,7 @@ Total tagihan tambahan (denda + BBM + kerusakan + biaya tambahan) melebihi `maks
 ```
 Akibat: status `selesai`, kilometer unit diperbarui, `tagihan_tambahan` tercatat sebagai pembayaran berjenis `tambahan`. Unit menjadi `tersedia`, atau `dalam_perawatan` beserta catatan servis (asal pesanan) jika `unit_perlu_servis`. Jaminan (lepas kunci) **otomatis** `dikembalikan` bila tagihan tambahan 0 atau tagihan langsung lunas (`status_pembayaran_tagihan` `tunai` atau `transfer`), karena pegawai yang menerima mobil memegang jaminan. Bila tagihan belum lunas, jaminan `ditahan` dan otomatis `dikembalikan` begitu tagihan itu lunas lewat `POST .../tagihan/lunas`. Dengan sopir tidak punya jaminan (`jaminan_status` `null`).
 Bila `RENTAL_BATASI_TANGGAL=true` (bawaan), penyelesaian sebelum `tgl_kembali` rencana (hari ini lebih awal) ditolak **409** `PENYELESAIAN_BELUM_WAKTUNYA`.
-- **409** `STATUS_TIDAK_VALID`, **409** `PENYELESAIAN_BELUM_WAKTUNYA`, **422** validasi (mis. odometer akhir lebih kecil, foto tidak ada).
+- **409** `STATUS_TIDAK_VALID`, **409** `PENYELESAIAN_BELUM_WAKTUNYA`, **422** validasi (mis. odometer akhir tidak lebih besar dari odometer awal, foto tidak ada).
 
 ### POST `/admin/pemesanan/{id}/setujui-pembatalan`
 Status harus `pengajuan_pembatalan`. Konfirmasi "yakin?" di tampilan.

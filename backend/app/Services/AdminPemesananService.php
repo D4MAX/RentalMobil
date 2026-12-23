@@ -103,11 +103,11 @@ class AdminPemesananService
                     );
                 }
 
-                // odometer awal otomatis dari odometer terakhir unit
+                // Odometer awal: isian admin (dengan sopir), selain itu otomatis dari odometer terakhir unit
                 $serah = SerahTerima::create([
                     'id_pemesanan' => $id, 'id_kendaraan' => $unit->id_kendaraan, 'id_admin' => $admin->id_akun,
                     'tgl_serah' => now(),
-                    'odometer_awal' => $unit->km_terakhir, 'bbm_awal' => $d['bbm_awal'] ?? null,
+                    'odometer_awal' => $d['odometer_awal'] ?? $unit->km_terakhir, 'bbm_awal' => $d['bbm_awal'] ?? null,
                     'catatan_kondisi' => $d['catatan_kondisi'] ?? null,
                 ]);
 
@@ -209,7 +209,7 @@ class AdminPemesananService
                     'tgl_kembali' => $d['tgl_kembali'], 'jam_kembali' => $d['jam_kembali'],
                     'tarif_denda_per_hari' => $p->tarifPerHari(),
                     'hari_terlambat' => $ringkasan['hari_terlambat'], 'denda_keterlambatan' => $ringkasan['denda_keterlambatan'],
-                    'odometer_akhir' => $d['odometer_akhir'] ?? null, 'bbm_akhir' => $d['bbm_akhir'] ?? null,
+                    'odometer_akhir' => $d['odometer_akhir'], 'bbm_akhir' => $d['bbm_akhir'] ?? null,
                     'biaya_kekurangan_bbm' => $ringkasan['kekurangan_bbm'], 'kebersihan' => $d['kebersihan'] ?? null,
                     'catatan_admin' => $d['catatan_admin'] ?? null, 'disetujui_penyewa' => true,
                 ]);
@@ -258,7 +258,7 @@ class AdminPemesananService
                 $perluServis = (bool) ($d['unit_perlu_servis'] ?? false);
                 if ($unit) {
                     $unit->update([
-                        'km_terakhir' => max((int) $unit->km_terakhir, (int) ($d['odometer_akhir'] ?? 0)),
+                        'km_terakhir' => max((int) $unit->km_terakhir, (int) $d['odometer_akhir']),
                         'status' => $perluServis ? 'dalam_perawatan' : 'tersedia',
                     ]);
                     if ($perluServis) {
@@ -326,8 +326,8 @@ class AdminPemesananService
             throw ValidationException::withMessages(['tgl_kembali' => ['Tanggal kembali tidak boleh sebelum tanggal mulai sewa']]);
         }
         $awal = $p->serahTerima?->odometer_awal;
-        if (isset($d['odometer_akhir']) && $awal !== null && (int) $d['odometer_akhir'] < (int) $awal) {
-            throw ValidationException::withMessages(['odometer_akhir' => ["Odometer akhir tidak boleh lebih kecil dari odometer awal ({$awal})"]]);
+        if ($awal !== null && (int) $d['odometer_akhir'] <= (int) $awal) {
+            throw ValidationException::withMessages(['odometer_akhir' => ['Odometer akhir harus lebih besar dari odometer awal ('.number_format((int) $awal, 0, ',', '.').' km).']]);
         }
     }
 

@@ -33,6 +33,9 @@ Route::prefix('v1')->group(function () {
     // Midtrans (publik; keaslian dijamin tanda tangan, bukan token)
     Route::post('/webhook/midtrans', [WebhookController::class, 'midtrans']);
 
+    // Cek sisa sesi: sengaja di luar perpanjang_token, supaya pengecekan tidak memperpanjang sesi
+    Route::get('/auth/sesi', [AuthController::class, 'sesi'])->middleware('auth:sanctum');
+
     // Harus login
     Route::middleware(['auth:sanctum', 'perpanjang_token'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);

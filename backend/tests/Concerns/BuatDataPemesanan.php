@@ -77,7 +77,7 @@ trait BuatDataPemesanan
     }
 
     /**
-     * Pesanan berjalan: unit sudah diserahkan kemarin. Lepas kunci: jaminan ditahan, odometer awal 45800.
+     * Pesanan berjalan: unit sudah diserahkan kemarin dengan odometer awal 45800. Lepas kunci: jaminan ditahan.
      * tgl_kembali rencana = hari ini, durasi 3 hari, total 900000 (tarif 300000 per hari).
      */
     protected function buatPesananBerjalan(Pelanggan $p, \App\Models\TipeKendaraan $t, array $ubah = []): Pemesanan
@@ -90,7 +90,7 @@ trait BuatDataPemesanan
         ]);
         $this->lunasi($pesanan);
         SerahTerima::create(['id_pemesanan' => $pesanan->id_pemesanan, 'id_kendaraan' => $unit->id_kendaraan, 'tgl_serah' => now()->subDay(),
-            'odometer_awal' => $kunci ? 45800 : null, 'bbm_awal' => $kunci ? 'penuh' : null]);
+            'odometer_awal' => 45800, 'bbm_awal' => $kunci ? 'penuh' : null]);
         if ($kunci) {
             foreach (['ktp_asli', 'sim_c_asli', 'dokumen_tambahan:kk', 'motor_stnk'] as $jenis) {
                 Jaminan::create(['id_pemesanan' => $pesanan->id_pemesanan, 'jenis' => $jenis, 'diterima' => true, 'dikembalikan' => false]);

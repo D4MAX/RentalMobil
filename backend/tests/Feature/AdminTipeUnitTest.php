@@ -155,8 +155,8 @@ class AdminTipeUnitTest extends TestCase
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['bahan_bakar' => 'listrik']))->assertStatus(422)->assertJsonValidationErrors('bahan_bakar');
         $this->panggil('POST', self::TIPE, $this->bodyTipe(['kursi' => 'lima']))->assertStatus(422)->assertJsonValidationErrors('kursi');
 
-        // Foto: maksimal 3, jpg atau png, maksimal 2 MB
-        $this->form(self::TIPE, $this->bodyTipe() + ['foto' => array_map(fn ($i) => UploadedFile::fake()->image("{$i}.jpg"), [1, 2, 3, 4])])
+        // Foto: maksimal 5, jpg atau png, maksimal 2 MB
+        $this->form(self::TIPE, $this->bodyTipe() + ['foto' => array_map(fn ($i) => UploadedFile::fake()->image("{$i}.jpg"), range(1, 6))])
             ->assertStatus(422)->assertJsonValidationErrors('foto');
         $this->form(self::TIPE, $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('besar.jpg')->size(3000)]])
             ->assertStatus(422)->assertJsonValidationErrors('foto.0');
@@ -224,34 +224,39 @@ class AdminTipeUnitTest extends TestCase
         $this->assertCount(3, $r->json('data.foto'));
     }
 
-    public function test_foto_melebihi_tiga_total_ditolak_422_dan_tidak_ada_yang_berubah(): void
+    public function test_foto_melebihi_lima_total_ditolak_422_dan_tidak_ada_yang_berubah(): void
     {
-        $id = $this->form(self::TIPE, $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]])->json('data.id');
+        $id = $this->form(self::TIPE, $this->bodyTipe() + ['foto' => array_map(fn ($n) => UploadedFile::fake()->image("{$n}.jpg"), range(1, 4))])->json('data.id');
         $sebelum = TipeFoto::where('id_tipe', $id)->orderBy('urutan')->pluck('path_foto')->all();
         $berkasSebelum = Storage::disk('public')->allFiles();
 
-        // Sudah 2, tambah 2 = 4: ditolak, termasuk perubahan nama (satu transaksi)
+        // Sudah 4, tambah 2 = 6: ditolak, termasuk perubahan nama (satu transaksi)
         $r = $this->form(self::TIPE."/{$id}", $this->bodyTipe(['nama' => 'Tidak Boleh']) + ['foto' => [UploadedFile::fake()->image('c.jpg'), UploadedFile::fake()->image('d.jpg')]])
             ->assertStatus(422)->assertJsonValidationErrors('foto');
-        $this->assertSame('Foto tinggal bisa ditambah 1 lagi (sudah ada 2, maksimal 3).', $r->json('errors.foto.0'));
+        $this->assertSame('Foto tinggal bisa ditambah 1 lagi (sudah ada 4, maksimal 5).', $r->json('errors.foto.0'));
 
         $this->assertSame('Brio', TipeKendaraan::find($id)->nama, 'Perubahan data ikut dibatalkan');
         $this->assertSame($sebelum, TipeFoto::where('id_tipe', $id)->orderBy('urutan')->pluck('path_foto')->all());
         $this->assertEqualsCanonicalizing($berkasSebelum, Storage::disk('public')->allFiles(), 'Tidak ada berkas yatim');
 
-        // Lebih dari 3 dalam satu permintaan ditolak oleh aturan per permintaan; tepat sampai 3 diterima
-        $empat = fn () => array_map(fn ($n) => UploadedFile::fake()->image("x{$n}.jpg"), [1, 2, 3, 4]);
-        $r = $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => $empat()])->assertStatus(422)->assertJsonValidationErrors('foto');
-        $this->assertSame('Foto maksimal 3 berkas.', $r->json('errors.foto.0'));
-        // Membuat tipe baru dengan lebih dari 3 foto: pesan yang sama, tidak ada tipe tersimpan
+        // Lebih dari 5 dalam satu permintaan ditolak oleh aturan per permintaan; tepat sampai 5 diterima, thumbnail tidak dihitung
+        $enam = fn () => array_map(fn ($n) => UploadedFile::fake()->image("x{$n}.jpg"), range(1, 6));
+        TipeKendaraan::find($id)->update(['thumbnail_path' => 'tipe/thumbnail.jpg']);
+        $r = $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => $enam()])->assertStatus(422)->assertJsonValidationErrors('foto');
+        $this->assertSame('Foto maksimal 5 berkas.', $r->json('errors.foto.0'));
+        // Membuat tipe baru dengan lebih dari 5 foto: pesan yang sama, tidak ada tipe tersimpan
         $jumlah = TipeKendaraan::count();
-        $r = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Baru']) + ['foto' => $empat()])->assertStatus(422)->assertJsonValidationErrors('foto');
-        $this->assertSame('Foto maksimal 3 berkas.', $r->json('errors.foto.0'));
+        $r = $this->form(self::TIPE, $this->bodyTipe(['nama' => 'Baru']) + ['foto' => $enam()])->assertStatus(422)->assertJsonValidationErrors('foto');
+        $this->assertSame('Foto maksimal 5 berkas.', $r->json('errors.foto.0'));
         $this->assertSame($jumlah, TipeKendaraan::count());
-        $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('c.jpg')]])->assertOk()->assertJsonPath('data.jumlah_foto', 3);
+        $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('c.jpg')]])->assertOk()->assertJsonPath('data.jumlah_foto', 5);
         $r = $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('e.jpg')]])->assertStatus(422)->assertJsonValidationErrors('foto');
-        $this->assertSame('Foto sudah 3 (maksimal 3). Hapus foto lama dulu sebelum menambah.', $r->json('errors.foto.0'));
+        $this->assertSame('Foto sudah 5 (maksimal 5). Hapus foto lama dulu sebelum menambah.', $r->json('errors.foto.0'));
         $this->assertSame('VALIDASI_GAGAL', $r->json('code'));
+
+        // Batas dibaca dari config
+        config(['rental.maks_foto_tipe' => 6]);
+        $this->form(self::TIPE."/{$id}", $this->bodyTipe() + ['foto' => [UploadedFile::fake()->image('e.jpg')]])->assertOk()->assertJsonPath('data.jumlah_foto', 6);
     }
 
     public function test_hapus_satu_foto_menghapus_berkas_mencatat_log_dan_tipe_boleh_nol_foto(): void

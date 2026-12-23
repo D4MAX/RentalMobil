@@ -27,7 +27,7 @@ Sistem ini dibuat untuk keperluan tugas, sehingga pembayaran memakai Midtrans mo
 - Pemesanan manual oleh admin untuk pelanggan yang datang langsung (semua pemesanan lewat akun pelanggan)
 - Multi-cabang atau multi-perusahaan rental
 - Penjadwalan dan penugasan sopir tertentu (sistem hanya membatasi jumlah sopir yang tersedia per tanggal)
-- Tarif per rute untuk paket dengan sopir di luar Malang dan Batu (kelebihan biaya dicatat admin sebagai biaya tambahan saat pengembalian)
+- Tarif per rute atau per wilayah untuk paket dengan sopir (biaya luar kota ditentukan admin dan dicatat sebagai biaya tambahan saat pengembalian)
 - Batas kilometer dan biaya kelebihan kilometer (sewa lepas kunci tanpa batas km, odometer hanya dicatat)
 - Unggahan KTP atau SIM oleh pelanggan (jaminan dicek fisik oleh admin saat serah terima) dan batas usia penyewa
 - Ubah jadwal pesanan (mengubah jadwal berarti membatalkan pesanan lalu memesan ulang)
@@ -128,7 +128,7 @@ Pengembang bukan pengguna aplikasi. Pengembang hanya membuat dan menonaktifkan a
 
 | Requirement | Prioritas |
 | --- | --- |
-| Dua tingkat data: tipe (nama, merk, tahun, kursi, bahan bakar bensin atau diesel, tarif dengan sopir per hari, tarif lepas kunci manual dan matic per hari, sampai 3 foto) dan unit (tipe, plat nomor, warna, transmisi, odometer, status). Tahun milik tipe, bukan unit: model yang sama dengan tahun berbeda (mis. Avanza 2019 dan Avanza 2024) adalah dua tipe terpisah dengan tarif sendiri; keunikan tipe = nama + merk + tahun | Must |
+| Dua tingkat data: tipe (nama, merk, tahun, kursi, bahan bakar bensin atau diesel, tarif dengan sopir per hari, tarif lepas kunci manual dan matic per hari, sampai 5 foto galeri (RENTAL\_MAKS\_FOTO\_TIPE) ditambah satu thumbnail) dan unit (tipe, plat nomor, warna, transmisi, odometer, status). Tahun milik tipe, bukan unit: model yang sama dengan tahun berbeda (mis. Avanza 2019 dan Avanza 2024) adalah dua tipe terpisah dengan tarif sendiri; keunikan tipe = nama + merk + tahun | Must |
 | Tambah, ubah, hapus tipe dan unit, dengan validasi “data sudah benar?” sebelum simpan | Must |
 | Plat nomor unik; jika sudah ada tampil “plat nomor sudah terdaftar”. Jika data yang sama ada di tempat sampah, tampil pop-up tiga pilihan: pulihkan data lama, hapus permanen lalu buat baru, atau batal | Must |
 | Hapus tipe atau unit memindahkannya ke tempat sampah (soft delete), bukan menghapus permanen; konfirmasi “yakin hapus?”. Hapus unit ditolak hanya jika unit sedang disewa atau dalam servis; hapus tipe ditolak jika masih punya unit aktif atau pesanan | Must |
@@ -161,7 +161,7 @@ Pengembang bukan pengguna aplikasi. Pengembang hanya membuat dan menonaktifkan a
 
 | Requirement | Prioritas |
 | --- | --- |
-| Katalog tipe dan halaman detail tipe dengan foto (sampai 3), spesifikasi singkat, tarif (dengan sopir, lepas kunci manual, lepas kunci matic), rata-rata rating, dan sisa unit tersedia pada tanggal yang dipilih; katalog bisa difilter menurut kursi dan transmisi | Must |
+| Katalog tipe dan halaman detail tipe dengan foto (sampai 5), spesifikasi singkat, tarif (dengan sopir, lepas kunci manual, lepas kunci matic), rata-rata rating, dan sisa unit tersedia pada tanggal yang dipilih; katalog bisa difilter menurut kursi dan transmisi | Must |
 | Urutan pemesanan: user mengisi tanggal mulai dan durasi lebih dulu, lalu sistem menampilkan tipe yang tersedia beserta sisa unit, baru user memilih tipe | Must |
 | Form pesanan: jenis sewa, jam jemput, catatan. Lepas kunci: transmisi (manual atau matic), cara terima unit (ambil di kantor atau diantar; lokasi jemput hanya diisi bila diantar), dan persetujuan syarat jaminan (domisili diambil dari profil dan disalin ke pesanan). Dengan sopir: lokasi jemput selalu diisi dan tujuan perjalanan berupa teks bebas (boleh lebih dari satu). Ringkasan biaya dihitung per jenis sewa: lepas kunci memakai tarif lepas kunci manual atau matic × hari, dengan sopir memakai tarif sopir × hari (sudah termasuk sopir, BBM, dan lembur); tanggal kembali = mulai + durasi − 1 untuk keduanya | Must |
 | Syarat dan ketentuan sewa wajib dicentang untuk semua jenis sewa (isi: denda, kerusakan, BBM, pembatalan, tanggung jawab tilang dan kerusakan, serta rincian biaya yang ditanggung penyewa) | Must |
@@ -170,7 +170,7 @@ Pengembang bukan pengguna aplikasi. Pengembang hanya membuat dan menonaktifkan a
 | Cara terima unit hanya untuk **lepas kunci**: ambil di kantor (tanpa lokasi jemput) atau diantar (lokasi jemput berupa alamat bebas). Untuk **dengan sopir**, mobil dan sopir menjemput di lokasi jemput. Antar atau jemput gratis sampai batas Tlogomas; di luar itu dikenakan biaya antar yang dicatat admin sebagai biaya tambahan saat pengembalian (jenis “Biaya antar”) | Must |
 | Jam jemput: sewa lepas kunci dalam jam operasional (07.00 sampai 21.00, setiap hari); sewa dengan sopir bebas sesuai pelanggan. Untuk keduanya batas kembali tetap tanggal kembali pukul 23.59 | Must |
 | Tarif tetap tanpa promo atau diskon. Untuk paket dengan sopir, tarif hanya mencakup BBM dan lembur sopir; makan, tol, parkir, dan penginapan sopir ditanggung penyewa | Must |
-| Paket dengan sopir untuk tujuan di Malang dan Batu (Kota Malang, Kabupaten Malang, Kota Batu), tarif per hari per mobil, tujuan boleh lebih dari satu. Tujuan diisi bebas oleh pelanggan dan tidak diperiksa sistem; syaratnya tertulis di Syarat dan Ketentuan, dan kelebihan biaya (tol, jarak di luar Malang dan Batu, dan lain-lain) dicatat admin sebagai biaya tambahan saat pengembalian | Must |
+| Paket dengan sopir: tarif per hari per mobil, tujuan perjalanan berupa teks bebas tanpa pembatasan wilayah dan boleh lebih dari satu. Sistem tidak memeriksa tujuan dan tidak menghitung biaya luar kota; admin melihat tujuan di Detail Pesanan, menentukan biaya luar kota, lalu mencatatnya sebagai biaya tambahan saat pengembalian (jenis “Lainnya”, catatan wajib) | Must |
 | Jumlah sopir terbatas: batasnya disimpan di pengaturan (diisi pengembang), dan paket dengan sopir hanya bisa dipesan jika sopir tersedia pada tanggal itu. Pengaturan kosong berarti tidak dibatasi | Must |
 | Sewa lepas kunci tanpa batas kilometer | Must |
 | Sistem menghitung ringkasan biaya (tarif per hari × durasi) | Must |
@@ -206,19 +206,19 @@ Pengembang bukan pengguna aplikasi. Pengembang hanya membuat dan menonaktifkan a
 
 | Requirement | Prioritas |
 | --- | --- |
-| **Serahkan unit** (pesanan Dikonfirmasi): admin memilih plat nomor dari daftar unit tipe itu yang kosong pada tanggal sewa (disaring sistem, boleh diganti). Untuk lepas kunci admin mencatat jaminan, no. identitas, odometer awal, dan BBM awal; untuk dengan sopir tidak ada jaminan. Keduanya mencatat kondisi awal (foto opsional), lalu status menjadi “berjalan” dan unit “disewa”. User melihat plat nomor setelah itu | Must |
+| **Serahkan unit** (pesanan Dikonfirmasi): admin memilih plat nomor dari daftar unit tipe itu yang kosong pada tanggal sewa (disaring sistem, boleh diganti). Untuk lepas kunci admin mencatat jaminan, no. identitas, odometer awal, dan BBM awal; untuk dengan sopir tidak ada jaminan dan BBM, tetapi odometer awal wajib (saran dari odometer terakhir unit, boleh diubah). Keduanya mencatat kondisi awal (foto opsional), lalu status menjadi “berjalan” dan unit “disewa”. User melihat plat nomor setelah itu | Must |
 | Cara terima unit (ambil di kantor atau diantar) dan lokasi jemput tampil sebagai data di Detail Pesanan; tidak ada pengecekan khusus saat Serahkan unit. Biaya antar di luar batas Tlogomas dicatat admin sebagai biaya tambahan (jenis “Biaya antar”) saat pengembalian | Must |
 | Persetujuan dan penolakan pengajuan pembatalan dilakukan di halaman Detail Pesanan (tidak ada halaman Ubah Status terpisah) | Must |
-| Detail Pesanan user menampilkan status Berjalan, Pengajuan pembatalan, dan Selesai dalam satu alur (info sesuai status). Tombol Perpanjang sewa hanya tampil saat Berjalan dan membuka Katalog dengan tanggal mulai sehari setelah tanggal kembali (perpanjangan tetap berupa pesanan baru); tombol Beri penilaian hanya saat Selesai dan belum pernah menilai | Must |
+| Detail Pesanan user menampilkan status Berjalan, Pengajuan pembatalan, dan Selesai dalam satu alur (info sesuai status). Tombol Perpanjang sewa hanya tampil saat Berjalan dan membuka Katalog dengan tanggal mulai sehari setelah tanggal kembali (perpanjangan tetap berupa pesanan baru); tombol Beri penilaian hanya saat Selesai dan belum pernah menilai; penilaian yang sudah diberikan (rating, komentar, tanggal) tampil di sini | Must |
 | Catatan kondisi awal ringkas dan foto opsional dicatat saat Serahkan unit (tabel serah\_terima) | Must |
 | Lepas kunci: jaminan diterima: a. KTP asli, b. SIM C asli, c. salah satu dari KTM / KK / NPWP / BPJS / Paspor, serta d. sepeda motor dan STNK (domisili Malang) atau e. bukti booking transportasi umum (pesawat, kereta, atau bus) dan bukti booking hotel (domisili luar kota), no. identitas penyewa diisi admin, odometer awal (tidak boleh kosong), BBM awal | Must |
 | Domisili pesanan disalin dari profil saat memesan. Admin memeriksa KTP asli dan boleh menyesuaikan domisili pesanan jika berbeda, lalu meminta jaminan yang sesuai; perubahan dicatat di riwayat aktivitas. Jika syarat jaminan tidak terpenuhi, unit tidak diserahkan dan pesanan diperlakukan seperti pelanggan yang tidak datang (tanpa pembatalan dan refund) | Must |
 | Verifikasi bukti booking (aturan kerja admin, tanpa fitur khusus): pelanggan menunjukkan bukti asli di akunnya sendiri saat serah terima; admin mencocokkan nama dengan KTP, tanggal dengan masa sewa, dan kode booking ke sumbernya (situs atau aplikasi resmi, atau telepon hotel dan operator), memastikan booking masih aktif, lalu mencatat hasilnya di catatan admin. Jika tidak bisa dipastikan, unit tidak diserahkan | Must |
 | Pesanan lanjutan (perpanjangan): odometer awal diambil dari odometer akhir pesanan sebelumnya dan jaminan yang masih dipegang dicatat ulang | Must |
 | **Selesaikan pesanan** (pesanan Berjalan): form lima bagian, yaitu pengembalian, pemeriksaan kondisi, biaya tambahan lain, jaminan, dan konfirmasi | Must |
-| Pengembalian: tanggal dan jam kembali (pelanggan boleh mengembalikan kapan saja sampai pukul 23.59 tanggal kembali, admin mencatat jam aktual), denda keterlambatan per hari (lewat pukul 23.59 tanggal kembali dihitung 1 hari, hari berikutnya bertambah 1 hari); lepas kunci juga odometer akhir (tidak lebih kecil dari awal), BBM saat kembali, biaya kekurangan BBM, kebersihan | Must |
+| Pengembalian: tanggal dan jam kembali (pelanggan boleh mengembalikan kapan saja sampai pukul 23.59 tanggal kembali, admin mencatat jam aktual), denda keterlambatan per hari (lewat pukul 23.59 tanggal kembali dihitung 1 hari, hari berikutnya bertambah 1 hari); odometer akhir untuk semua jenis sewa (harus lebih besar dari odometer awal; memperbarui odometer unit sehingga pengingat servis ikut berjalan); lepas kunci juga BBM saat kembali, biaya kekurangan BBM, kebersihan | Must |
 | Pemeriksaan 8 bagian (depan, belakang, sisi kiri, sisi kanan, atap, kaca dan lampu, ban dan velg, interior): kondisi Baik / Lecet / Penyok / Retak / Rusak, biaya perbaikan, keterangan; foto wajib jika ada kerusakan | Must |
-| Biaya tambahan lain: cuci, kelengkapan hilang, tol, parkir, lainnya | Must |
+| Biaya tambahan lain: cuci, kelengkapan hilang, biaya antar, lainnya (termasuk biaya luar kota pada sewa dengan sopir); catatan wajib bila ada nominalnya. Tol dan parkir tidak dicatat karena dibayar langsung oleh penyewa | Must |
 | Konfirmasi: catatan admin, opsi “unit perlu servis” (tingkat dan keperluan), persetujuan penyewa (wajib), status pembayaran tagihan (belum dibayar, tunai, transfer) | Must |
 | Sistem menghitung tagihan tambahan (denda keterlambatan + kekurangan BBM + kerusakan + biaya lain) dan menampilkan pratinjau tagihan sebelum admin menyimpan | Must |
 | Jaminan fisik ditahan selama tagihan tambahan belum dibayar. Jaminan ditandai dikembalikan otomatis jika tidak ada tagihan, atau saat tagihan ditandai lunas; tombol Kembalikan jaminan manual hanya untuk data lama. Jika tagihan tidak dibayar, jaminan ditahan sampai lunas dan ditinjau pusat setelah 30 hari | Must |
@@ -283,7 +283,7 @@ Tanggal mulai dihitung sebagai hari pertama. Contoh: sewa 1 hari yang mulai tang
 - **Tarif denda** = harga sewa mobil yang sedang disewa (tarif per hari sesuai tipe dan jenis sewa)
 - **Hari terlambat** = selisih tanggal kalender antara tanggal kembali aktual dan tanggal kembali jadwal; selama masih pada tanggal kembali (sampai pukul 23.59) tidak terlambat, begitu lewat pukul 00.00 langsung dihitung 1 hari, dan tiap pergantian hari berikutnya menambah 1 hari; 0 jika tepat waktu. Contoh: sewa mulai tanggal 1 durasi 1 hari, kembali tanggal 2 pukul 00.10, maka denda = 1 hari × harga sewa per hari
 - **Biaya kerusakan** = jumlah biaya perbaikan tiap bagian pemeriksaan, ditentukan dan diisi admin
-- **Kekurangan BBM** (khusus lepas kunci) dan **biaya tambahan lain** (cuci, kelengkapan hilang, tol, parkir) diisi admin
+- **Kekurangan BBM** (khusus lepas kunci) dan **biaya tambahan lain** (cuci, kelengkapan hilang, biaya antar, lainnya termasuk biaya luar kota) diisi admin
 - **Pendapatan laporan** = biaya sewa + tagihan tambahan, hanya untuk pesanan Dikonfirmasi, Berjalan, dan Selesai
 - **Refund pembatalan** = 100% dari jumlah yang dibayar, tanpa potongan
 
@@ -331,7 +331,7 @@ Dua puluh tabel sesuai ERD V20, ditambah pendaftaran\_tertunda (tipe dan kendara
 | perawatan | id\_kendaraan, id\_pemesanan\_asal, jenis\_servis, tingkat\_servis, tgl\_perawatan, km\_saat\_ini, bengkel, biaya\_bengkel, biaya\_ditagih\_ke\_penyewa, catatan, status, km\_berikutnya, tgl\_berikutnya | banyak per kendaraan; asal pesanan boleh kosong |
 | detail\_perawatan | komponen, keterangan | banyak per perawatan |
 | serah\_terima | id\_pemesanan, id\_admin, tgl\_serah, odometer\_awal, bbm\_awal, catatan\_kondisi, foto\_kondisi | 1-1 dengan pemesanan |
-| tipe\_foto | id\_tipe, path\_foto, urutan | sampai 3 per tipe |
+| tipe\_foto | id\_tipe, path\_foto, urutan | sampai 5 per tipe |
 | pengaturan | kunci, nilai (jumlah sopir, alamat, nomor telepon, dan email kantor untuk halaman Kontak) | berdiri sendiri; diisi pengembang lewat database |
 
 Catatan:
@@ -406,9 +406,9 @@ Catatan:
 
 **Pembatalan:** User buka Detail Pesanan. Pesanan “menunggu pembayaran” dibatalkan langsung setelah konfirmasi. Pesanan “dikonfirmasi” diajukan paling lambat H-1 sebelum tanggal mulai: user mengisi formulir (alasan; untuk virtual account bank, nomor rekening, dan nama rekening), status menjadi “pengajuan pembatalan”, dan tanggal tetap terblokir. Admin menyetujui (dibatalkan, unit dilepas, pembayaran dikembalikan; QRIS lewat Midtrans, virtual account ditransfer admin lalu ditandai “refund selesai”) atau menolak (kembali ke status sebelumnya). Admin tidak bisa membatalkan pesanan sendiri.
 
-**Serah terima:** Admin buka Detail Pesanan berstatus “dikonfirmasi”, klik Serahkan unit, memilih plat dari daftar unit kosong yang disaring sistem, lalu (khusus lepas kunci) mencatat jaminan, no. identitas, odometer, dan BBM awal, serta kondisi awal (foto opsional). Status menjadi “berjalan” dan unit “disewa”. Bukti booking jaminan e diverifikasi admin sendiri ke sumbernya.
+**Serah terima:** Admin buka Detail Pesanan berstatus “dikonfirmasi”, klik Serahkan unit, memilih plat dari daftar unit kosong yang disaring sistem, lalu mencatat odometer awal (lepas kunci otomatis dari odometer terakhir unit; dengan sopir diisi admin dengan saran angka yang sama), khusus lepas kunci juga jaminan, no. identitas, dan BBM awal, serta kondisi awal (foto opsional). Status menjadi “berjalan” dan unit “disewa”. Bukti booking jaminan e diverifikasi admin sendiri ke sumbernya.
 
-**Pengembalian mobil:** Admin buka Detail Pesanan berstatus “berjalan”, klik Selesaikan pesanan, lalu mengisi form pengembalian, pemeriksaan kondisi, biaya tambahan, jaminan, dan konfirmasi. Sistem menghitung tagihan tambahan, menyimpan hasil, mengubah status pesanan “selesai”, dan unit “tersedia” (atau “dalam servis” jika perlu servis). Jika ada tagihan tambahan yang belum dibayar, jaminan fisik tetap ditahan. Tagihan tampil ke penyewa; setelah pelunasan admin menandainya dibayar lalu menekan Kembalikan jaminan.
+**Pengembalian mobil:** Admin buka Detail Pesanan berstatus “berjalan”, klik Selesaikan pesanan, lalu mengisi form pengembalian (termasuk odometer akhir, harus lebih besar dari odometer awal), pemeriksaan kondisi, biaya tambahan, jaminan, dan konfirmasi. Sistem menghitung tagihan tambahan, menyimpan hasil, mengubah status pesanan “selesai”, dan unit “tersedia” (atau “dalam servis” jika perlu servis). Jika ada tagihan tambahan yang belum dibayar, jaminan fisik tetap ditahan. Tagihan tampil ke penyewa; setelah pelunasan admin menandainya dibayar lalu menekan Kembalikan jaminan.
 
 **Perpanjangan sewa:** Selama pesanan lama masih berjalan, pelanggan memesan lagi dengan tanggal mulai sehari setelah tanggal kembali pesanan lama dan membayar lewat Midtrans seperti biasa. Pada hari terakhir pesanan lama, admin menyelesaikan pesanan itu lewat form pengembalian dan pemeriksaan. Jika ada tagihan tambahan, tagihan itu harus lunas dulu. Jaminan ditandai dikembalikan hanya sebagai pencatatan lalu dicatat ulang di pesanan baru, dan admin menyerahkan unit pesanan baru dengan plat yang sama, dengan odometer awal diambil dari odometer akhir pesanan lama. Jika pesanan baru tidak dibayar dalam 1 jam, pesanan itu otomatis batal dan unit tetap harus dikembalikan pada tanggal kembali pesanan lama.
 

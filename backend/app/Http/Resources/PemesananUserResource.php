@@ -66,6 +66,11 @@ class PemesananUserResource extends JsonResource
             'label_status_tampilan' => $ringkas['label_status_tampilan'],
             'jaminan' => null,            // diisi saat serah terima dan pengembalian dikerjakan
             'hasil_pemeriksaan' => null,  // idem
+            // Review milik pemesan sendiri, tampil atau tidak di katalog; null = belum memberi review
+            'review' => $this->review ? [
+                'rating' => $this->review->rating, 'komentar' => $this->review->komentar,
+                'tgl_review' => $this->review->tgl_review->toDateString(),
+            ] : null,
             'aksi' => $this->aksiUser(),
         ];
     }
